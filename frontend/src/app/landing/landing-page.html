@@ -1,0 +1,147 @@
+<div class="landing-shell">
+  <header class="site-header">
+    <a class="brand" routerLink="/" aria-label="FitSync, inicio">
+      <span class="brand-mark">F</span>
+      <span>fitsync<span class="brand-dot">.</span></span>
+    </a>
+    <button
+      class="site-menu-toggle"
+      type="button"
+      [attr.aria-expanded]="menuOpen()"
+      aria-controls="public-navigation"
+      (click)="menuOpen.update((open) => !open)"
+    >
+      <span>{{ menuOpen() ? '×' : '☰' }}</span>
+      {{ menuOpen() ? 'Cerrar' : 'Menú' }}
+    </button>
+    <nav id="public-navigation" class="site-nav" [class.open]="menuOpen()" aria-label="Navegación principal">
+      <a href="#servicios" (click)="menuOpen.set(false)">Servicios</a>
+      <a href="#como-funciona" (click)="menuOpen.set(false)">Cómo funciona</a>
+      <a class="site-login-link" routerLink="/login" (click)="menuOpen.set(false)">Iniciar sesión</a>
+      <a class="button button-primary site-cta" routerLink="/app" (click)="menuOpen.set(false)">Probar la demo <span>→</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="status-dot"></span> ENTRENAMIENTO CON INTENCIÓN</p>
+        <h1>Tu esfuerzo merece<br /><span>un mejor seguimiento.</span></h1>
+        <p class="hero-description">
+          Registra cada sesión, entiende tu constancia y construye progreso a tu ritmo.
+          Todo empieza con el siguiente entrenamiento.
+        </p>
+        <div class="hero-actions">
+          <a class="button button-primary" routerLink="/app">Probar FitSync <span>→</span></a>
+          <a class="button button-secondary" href="#servicios">Conocer los servicios</a>
+        </div>
+        <div class="hero-proof">
+          <span class="proof-indicator">01</span>
+          <span>Empieza sin complicaciones</span>
+          <span class="proof-separator">/</span>
+          <span>Tu información permanece en tu dispositivo</span>
+        </div>
+      </div>
+      <div class="hero-panel" aria-label="Vista previa del resumen de entrenamiento">
+        <div class="preview-topline">
+          <span><span class="status-dot"></span> VISTA PREVIA · RESUMEN</span>
+          <span>FIT / 001</span>
+        </div>
+        <div class="preview-welcome">
+          <span>ESTA SEMANA</span>
+          <strong>El progreso se<br />construye sesión a sesión.</strong>
+        </div>
+        <div class="preview-metrics">
+          <div><span>SESIONES</span><strong>03</strong><small>esta semana</small></div>
+          <div><span>SERIES</span><strong>24</strong><small>registradas</small></div>
+        </div>
+        <div class="preview-session">
+          <div class="preview-session-icon">↗</div>
+          <div><strong>Sesión de fuerza</strong><span>Hoy · 5 ejercicios</span></div>
+          <span class="preview-complete">COMPLETADA</span>
+        </div>
+        <div class="preview-bars" aria-hidden="true">
+          <span style="--bar-height: 36%"></span>
+          <span style="--bar-height: 53%"></span>
+          <span style="--bar-height: 42%"></span>
+          <span style="--bar-height: 78%"></span>
+          <span style="--bar-height: 58%"></span>
+          <span style="--bar-height: 91%"></span>
+          <span style="--bar-height: 67%"></span>
+        </div>
+        <div class="preview-days"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+        <span class="preview-footnote">INTERFAZ DE DEMOSTRACIÓN · DATOS ILUSTRATIVOS</span>
+      </div>
+    </section>
+
+    <section id="servicios" class="services-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">HERRAMIENTAS PARA TU PROCESO</p>
+          <h2>Todo lo que necesitas para<br /><span>seguir avanzando.</span></h2>
+        </div>
+        <p>Un espacio claro para registrar el trabajo de hoy y reconocer el progreso que construyes con el tiempo.</p>
+      </div>
+      <div class="services-grid">
+        <article class="service-card">
+          <span class="service-index">01 / REGISTRO</span>
+          <span class="service-icon">＋</span>
+          <h3>Registra tus entrenamientos</h3>
+          <p>Añade ejercicios, series, repeticiones, peso y notas mientras entrenas.</p>
+          <a routerLink="/app">Explorar la demo <span>→</span></a>
+        </article>
+        <article class="service-card">
+          <span class="service-index">02 / HISTORIAL</span>
+          <span class="service-icon">◷</span>
+          <h3>Vuelve a cada sesión</h3>
+          <p>Consulta tus sesiones anteriores, revisa los ejercicios y recuerda cómo te fue.</p>
+          <a routerLink="/app">Ver cómo funciona <span>→</span></a>
+        </article>
+        <article class="service-card">
+          <span class="service-index">03 / CONSTANCIA</span>
+          <span class="service-icon">↗</span>
+          <h3>Observa tu actividad</h3>
+          <p>Ten a mano un resumen de tus entrenamientos semanales y mensuales.</p>
+          <a routerLink="/app">Ver el resumen <span>→</span></a>
+        </article>
+        <article class="service-card service-upcoming">
+          <span class="service-index">04 / COMUNIDAD</span>
+          <span class="service-icon">⌂</span>
+          <span class="upcoming-label">PRÓXIMAMENTE</span>
+          <h3>Gimnasios, a tu manera</h3>
+          <p>La base para conectar con gimnasios y compartir información con tu permiso.</p>
+          <span class="service-note">En desarrollo <span>↗</span></span>
+        </article>
+      </div>
+    </section>
+
+    <section id="como-funciona" class="how-section">
+      <div class="how-copy">
+        <p class="eyebrow">SENCILLO DESDE EL PRIMER DÍA</p>
+        <h2>Menos fricción.<br /><span>Más foco en entrenar.</span></h2>
+        <p>Empieza una sesión, registra lo que haces y vuelve a consultarlo cuando quieras. Sin configuraciones complicadas para empezar.</p>
+        <a class="text-link" routerLink="/app">Probar la experiencia <span>→</span></a>
+      </div>
+      <div class="steps-list">
+        <article><span>01</span><div><h3>Inicia una sesión</h3><p>Ponle un nombre o empieza directamente.</p></div></article>
+        <article><span>02</span><div><h3>Registra tus series</h3><p>Elige ejercicios y apunta repeticiones y peso.</p></div></article>
+        <article><span>03</span><div><h3>Revisa tu recorrido</h3><p>Finaliza el entrenamiento y encuéntralo en tu historial.</p></div></article>
+      </div>
+    </section>
+
+    <section class="closing-cta">
+      <div><p class="eyebrow">TU SIGUIENTE SESIÓN EMPIEZA AQUÍ</p><h2>Un entrenamiento a la vez.</h2></div>
+      <a class="button button-primary" routerLink="/app">Explorar FitSync <span>→</span></a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand" routerLink="/">
+      <span class="brand-mark">F</span>
+      <span>fitsync<span class="brand-dot">.</span></span>
+    </a>
+    <p>Entrenamiento con intención. Progreso a tu ritmo.</p>
+    <a routerLink="/login">Acceso a tu espacio</a>
+    <span>© FitSync</span>
+  </footer>
+</div>

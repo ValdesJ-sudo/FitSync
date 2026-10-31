@@ -4,7 +4,9 @@ Aplicación para registrar entrenamientos personales y, en una etapa posterior, 
 
 ## Frontend
 
-La primera versión de la interfaz está en `frontend/` y usa Angular standalone. Permite iniciar una sesión, añadir ejercicios, registrar series con repeticiones y peso, finalizarla y consultar el historial. Las sesiones activas y completadas se guardan en el almacenamiento local del navegador; todavía no se sincronizan entre dispositivos ni con un backend.
+La interfaz está en `frontend/` y usa Angular standalone. La portada pública (`/`) presenta los servicios y permite explorar la demo (`/app`) antes de iniciar sesión. La navegación móvil es de sitio web adaptable, no una barra inferior de app. La ruta `/login` informa que la autenticación aún no está conectada.
+
+La demo permite iniciar una sesión, añadir ejercicios, registrar series con repeticiones y peso, finalizarla y consultar el historial. Las sesiones activas y completadas se guardan en el almacenamiento local del navegador; todavía no se sincronizan entre dispositivos ni con un backend.
 
 ### Ejecutar
 
@@ -16,7 +18,7 @@ npm.cmd install
 npm.cmd start
 ```
 
-La aplicación estará disponible en `http://localhost:4200`. Para compilarla:
+La portada estará disponible en `http://localhost:4200`. Usa “Probar la demo” para abrir el registro de entrenamientos. Para compilarla:
 
 ```powershell
 npm.cmd run build
