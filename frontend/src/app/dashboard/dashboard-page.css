@@ -2548,3 +2548,188 @@
     top: 8px;
   }
 }
+
+.app-shell:not(.light-mode) .sidebar {
+  padding: 18px 19px;
+  width: 192px;
+}
+
+.app-shell:not(.light-mode) .main-content {
+  margin-left: 192px;
+}
+
+.app-shell:not(.light-mode) .brand {
+  font-size: 15px;
+  gap: 9px;
+}
+
+.app-shell:not(.light-mode) .brand-mark {
+  border-radius: 6px;
+  height: 30px;
+  width: 30px;
+}
+
+.app-shell:not(.light-mode) .sidebar-label {
+  margin-top: 26px;
+}
+
+.app-shell:not(.light-mode) .nav-link {
+  border-radius: 7px;
+  font-size: 11px;
+  padding: 9px 10px;
+}
+
+.app-shell:not(.light-mode) .local-badge {
+  border-radius: 20px;
+}
+
+.app-shell:not(.light-mode) .topbar {
+  gap: 14px;
+  height: 48px;
+  padding: 0 24px;
+}
+
+.app-shell:not(.light-mode) .breadcrumb {
+  flex: 1 1 auto;
+}
+
+.app-shell:not(.light-mode) .local-badge {
+  border-radius: 20px;
+  flex: 0 0 auto;
+  font-size: 9px;
+}
+
+.app-shell:not(.light-mode) .page-wrap {
+  max-width: 1040px;
+  padding: 24px 36px 46px;
+}
+
+.app-shell:not(.light-mode) .eyebrow {
+  font-size: 9px;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.app-shell:not(.light-mode) .page-heading h1 {
+  font-size: clamp(24px, 3.2vw, 29px);
+  letter-spacing: -0.8px;
+}
+
+.app-shell:not(.light-mode) .page-description {
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.app-shell:not(.light-mode) .button {
+  border-radius: 7px;
+  min-height: 36px;
+}
+
+.app-shell:not(.light-mode) .history-list {
+  gap: 12px;
+}
+
+.app-shell:not(.light-mode) .history-card {
+  border-radius: 13px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 3%);
+  column-gap: 15px;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  padding: 17px;
+}
+
+.app-shell:not(.light-mode) .history-date {
+  border-radius: 6px;
+  flex-basis: 48px;
+  min-height: 48px;
+}
+
+.app-shell:not(.light-mode) .history-day {
+  font-size: 17px;
+}
+
+.app-shell:not(.light-mode) .history-title-row h2 {
+  font-size: 14px;
+}
+
+.app-shell:not(.light-mode) .completed-tag {
+  border-radius: 12px;
+  font-size: 9px;
+  padding: 3px 7px;
+}
+
+.app-shell:not(.light-mode) .history-stats {
+  font-size: 9px;
+}
+
+.app-shell:not(.light-mode) .history-details {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .app-shell:not(.light-mode) .sidebar {
+    width: 205px;
+  }
+
+  .app-shell:not(.light-mode) .main-content {
+    margin-left: 205px;
+  }
+
+  .app-shell:not(.light-mode) .history-main {
+    padding-right: 0;
+  }
+
+  .app-shell:not(.light-mode) .history-stats {
+    margin-top: 12px;
+    position: static;
+  }
+}
+
+@media (max-width: 650px) {
+  .app-shell:not(.light-mode) .main-content {
+    margin-left: 0;
+  }
+
+  .app-shell:not(.light-mode) .topbar {
+    height: auto;
+    min-height: 54px;
+    padding: 8px 17px;
+  }
+
+  .app-shell:not(.light-mode) .local-badge {
+    display: none;
+  }
+
+  .app-shell:not(.light-mode) .page-wrap {
+    padding: 24px 17px 28px;
+  }
+
+  .app-shell:not(.light-mode) .history-main {
+    padding-right: 0;
+  }
+
+  .app-shell:not(.light-mode) .history-card {
+    grid-template-columns: 39px minmax(0, 1fr);
+  }
+
+  .app-shell:not(.light-mode) .history-stats {
+    justify-content: flex-start;
+    margin-top: 12px;
+    position: static;
+  }
+}
+
+@media (min-width: 901px) {
+  .app-shell:not(.light-mode) .history-main {
+    padding-right: 300px;
+    position: relative;
+  }
+
+  .app-shell:not(.light-mode) .history-stats {
+    margin-top: 0;
+    position: absolute;
+    right: 0;
+    top: 8px;
+  }
+}
