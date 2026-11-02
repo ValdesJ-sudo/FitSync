@@ -1,0 +1,160 @@
+<main class="profile-shell">
+  <header class="profile-header">
+    <a class="brand" routerLink="/">
+      <span class="brand-mark">F</span>
+      <span>fitsync<span class="brand-dot">.</span></span>
+    </a>
+    <nav aria-label="Acciones de cuenta">
+      <a routerLink="/app">Probar demo</a>
+      <button type="button" class="text-button" (click)="signOut()">Cerrar sesión</button>
+    </nav>
+  </header>
+
+  <section class="profile-content">
+    <p class="eyebrow">TU ESPACIO PERSONAL</p>
+    <h1>Perfil y objetivo</h1>
+    <p class="profile-intro">Configura tus unidades y registra tu avance de peso. Tus datos solo son visibles para ti.</p>
+
+    @if (error()) {
+      <div class="profile-alert" role="alert">{{ error() }}</div>
+    }
+    @if (notice()) {
+      <div class="profile-notice" role="status">{{ notice() }}</div>
+    }
+
+    @if (loading()) {
+      <p class="loading-message" role="status">Cargando tu perfil…</p>
+    } @else if (!profileLoaded()) {
+      <button class="primary-button" type="button" (click)="reload()">Reintentar</button>
+    } @else {
+      <section class="profile-card" aria-labelledby="account-heading">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">CUENTA</p>
+            <h2 id="account-heading">Tus preferencias</h2>
+          </div>
+          <span class="account-email">{{ auth.session()?.email }}</span>
+        </div>
+        <form (ngSubmit)="saveProfile()">
+          <div class="form-grid">
+            <label>
+              <span>Nombre</span>
+              <input
+                type="text"
+                name="displayName"
+                autocomplete="name"
+                maxlength="100"
+                required
+                [ngModel]="displayName()"
+                (ngModelChange)="displayName.set($event)"
+              />
+            </label>
+            <label>
+              <span>Sistema de unidades</span>
+              <select
+                name="unitSystem"
+                [ngModel]="unitSystem()"
+                (ngModelChange)="changeUnitSystem($event)"
+              >
+                <option value="metric">Métrico (kg, g)</option>
+                <option value="imperial">Imperial (lb, oz)</option>
+              </select>
+            </label>
+            <label>
+              <span>Objetivo de peso ({{ units.weightLabel(unitSystem()) }})</span>
+              <input
+                type="number"
+                name="goalWeight"
+                min="0.1"
+                max="1000"
+                step="0.01"
+                inputmode="decimal"
+                [ngModel]="goalWeight()"
+                (ngModelChange)="updateGoalWeight($event)"
+              />
+            </label>
+            <label>
+              <span>Gimnasio (opcional)</span>
+              <input
+                type="text"
+                name="gymName"
+                maxlength="120"
+                placeholder="Nombre del gimnasio"
+                [ngModel]="gymName()"
+                (ngModelChange)="gymName.set($event)"
+              />
+              <small>Este dato no permite al gimnasio acceder a tu información.</small>
+            </label>
+          </div>
+          <button class="primary-button" type="submit" [disabled]="savingProfile()">
+            {{ savingProfile() ? 'Guardando…' : 'Guardar preferencias' }}
+          </button>
+        </form>
+      </section>
+
+      <section class="profile-card" aria-labelledby="weight-heading">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">PROGRESO PERSONAL</p>
+            <h2 id="weight-heading">Registro de peso</h2>
+          </div>
+          @if (latestWeightKg() !== null) {
+            <span class="current-weight">{{ displayWeight(latestWeightKg()!) }}</span>
+          }
+        </div>
+        @if (goalDifference() !== null) {
+          <p class="goal-summary">
+            @if (goalReached()) {
+              Has alcanzado tu objetivo de {{ goalWeight() }} {{ units.weightLabel(unitSystem()) }}.
+            } @else {
+              Diferencia con tu objetivo: {{ displayWeight(goalDifference()!) }}.
+            }
+          </p>
+        } @else if (!goalWeight()) {
+          <p class="goal-summary">Añade un objetivo en tus preferencias para comparar tu progreso.</p>
+        }
+        <form class="weight-form" (ngSubmit)="addWeightEntry()">
+          <label>
+            <span>Peso ({{ units.weightLabel(unitSystem()) }})</span>
+            <input
+              type="number"
+              name="currentWeight"
+              min="0.1"
+              max="1000"
+              step="0.01"
+              inputmode="decimal"
+              required
+              [ngModel]="currentWeight()"
+              (ngModelChange)="currentWeight.set($event)"
+            />
+          </label>
+          <label>
+            <span>Fecha</span>
+            <input
+              type="date"
+              name="recordedOn"
+              required
+              [ngModel]="recordedOn()"
+              (ngModelChange)="recordedOn.set($event)"
+            />
+          </label>
+          <button class="primary-button" type="submit" [disabled]="savingWeight()">
+            {{ savingWeight() ? 'Guardando…' : 'Registrar peso' }}
+          </button>
+        </form>
+        @if (entries().length) {
+          <ol class="weight-history">
+            @for (entry of entries(); track entry.id) {
+              <li>
+                <time [attr.datetime]="entry.recorded_on">{{ localDate(entry.recorded_on) | date: 'd MMM y' }}</time>
+                <strong>{{ displayWeight(entry.weight_kg) }}</strong>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="empty-state">Aún no tienes registros. Añade el primero cuando quieras.</p>
+        }
+      </section>
+    }
+  </section>
+</main>

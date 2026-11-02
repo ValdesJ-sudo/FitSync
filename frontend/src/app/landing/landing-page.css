@@ -666,6 +666,69 @@
   padding: 12px;
 }
 
+.login-error {
+  border-color: #7f1d1d;
+  color: #fecaca;
+}
+
+.auth-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.auth-form label {
+  display: grid;
+  gap: 7px;
+}
+
+.auth-form label > span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.auth-form input {
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--text-primary);
+  min-height: 40px;
+  padding: 0 11px;
+}
+
+.auth-form input:focus-visible,
+.auth-form button:focus-visible,
+.register-prompt a:focus-visible,
+.login-demo-link:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+.auth-form button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.register-prompt {
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin: 18px 0 0;
+  text-align: center;
+}
+
+.register-prompt a,
+.login-demo-link {
+  color: var(--secondary);
+  text-decoration: none;
+}
+
+.login-demo-link {
+  display: block;
+  font-size: 11px;
+  margin-top: 16px;
+  text-align: center;
+}
+
 .login-notice > span {
   align-items: center;
   border: 1px solid var(--secondary);

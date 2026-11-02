@@ -7,12 +7,39 @@
     <p class="eyebrow">TU ESPACIO DE ENTRENAMIENTO</p>
     <h1>Iniciar sesión</h1>
     <p class="login-description">Accede a tu historial y continúa con tu próximo entrenamiento.</p>
-    <div class="login-notice" role="status">
-      <span>i</span>
-      <p>El acceso con cuenta estará disponible cuando conectemos la autenticación. Por ahora puedes probar la experiencia sin iniciar sesión.</p>
-    </div>
-    <a class="button button-primary login-demo-button" routerLink="/app">Explorar la demo <span>→</span></a>
+    @if (error() || auth.error()) {
+      <div class="login-notice login-error" role="alert"><p>{{ error() || auth.error() }}</p></div>
+    }
+    <form class="auth-form" (ngSubmit)="submit()">
+      <label>
+        <span>Correo electrónico</span>
+        <input
+          type="email"
+          name="email"
+          autocomplete="email"
+          required
+          [ngModel]="email()"
+          (ngModelChange)="email.set($event)"
+        />
+      </label>
+      <label>
+        <span>Contraseña</span>
+        <input
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          required
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+        />
+      </label>
+      <button class="button button-primary login-demo-button" type="submit" [disabled]="submitting()">
+        {{ submitting() ? 'Ingresando…' : 'Iniciar sesión' }} <span>→</span>
+      </button>
+    </form>
+    <p class="register-prompt">¿Aún no tienes cuenta? <a routerLink="/register">Crear cuenta</a></p>
+    <a class="login-demo-link" routerLink="/app">Explorar la demo sin cuenta</a>
     <a class="login-back-link" routerLink="/">← Volver a FitSync</a>
   </section>
-  <p class="login-footnote">Tus entrenamientos de la demo se guardan en este dispositivo.</p>
+  <p class="login-footnote">El acceso y el perfil se guardan en tu cuenta. La demo conserva datos solo en este dispositivo.</p>
 </main>

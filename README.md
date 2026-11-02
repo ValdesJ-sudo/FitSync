@@ -1,41 +1,81 @@
 # FitSync
 
-Aplicación para registrar entrenamientos personales y, en una etapa posterior, incorporar gimnasios como una capa opcional.
+FitSync es una aplicación web para registrar entrenamientos y seguir el progreso personal. El MVP se construye por etapas: cuenta, perfil y objetivo de peso primero; entrenamientos sincronizados y nutrición después. El alcance completo está en [docs/alcance-mvp.md](docs/alcance-mvp.md).
 
-## Frontend
+## Estado actual
 
-La interfaz está en `frontend/` y usa Angular standalone. La portada pública (`/`) presenta los servicios y permite explorar la demo (`/app`) antes de iniciar sesión. La navegación móvil es de sitio web adaptable, no una barra inferior de app. La ruta `/login` informa que la autenticación aún no está conectada.
+- La portada y la demo de entrenamientos usan Angular standalone. La demo (`/app`) aún guarda sus sesiones en `localStorage` y no requiere una cuenta.
+- La primera etapa de cuenta está implementada: registro e inicio de sesión, perfil, unidades métricas/imperiales, objetivo y registros de peso, y gimnasio opcional como dato privado del perfil.
+- El navegador llama a FastAPI mediante `/api/v1` y usa cookies de sesión `HttpOnly`; FastAPI valida la sesión con Supabase Auth y reenvía el token del usuario a PostgREST para que se apliquen las políticas RLS.
+- Los registros de entrenamientos de la demo todavía no se sincronizan con la cuenta. Rutinas remotas y nutrición quedan para etapas posteriores.
 
-La demo permite iniciar una sesión, añadir ejercicios, registrar series con repeticiones y peso, finalizarla y consultar el historial. Las sesiones activas y completadas se guardan en el almacenamiento local del navegador; todavía no se sincronizan entre dispositivos ni con un backend.
+## Requisitos
 
-### Ejecutar
+- Node.js 24.15+ y npm para el frontend.
+- Python 3.12+ y [uv](https://docs.astral.sh/uv/) para el backend.
+- Una instancia de Supabase (gestionada o local) con Auth habilitado.
+- Docker Compose para levantar frontend y API juntos. Supabase/PostgreSQL se ejecuta por separado.
 
-Requisitos: Node.js 22.22.3+, 24.15+ o 26+, y npm.
+## Configuración de Supabase
+
+1. Copia `.env.example` a `.env` desde la raíz y completa `SUPABASE_URL` y `SUPABASE_ANON_KEY` con los datos de tu proyecto. El archivo `.env` está ignorado por Git.
+2. Usa la clave anon/publishable del proyecto. No configures `service_role` en la aplicación: no es necesaria para este flujo.
+3. En desarrollo local conserva `COOKIE_SECURE=false` y `APP_ALLOWED_ORIGINS` con el origen exacto del frontend. En producción configura `COOKIE_SECURE=true` y reemplaza la lista de orígenes permitidos por el origen HTTPS de tu web.
+4. Aplica las migraciones de `supabase/migrations/`. En un proyecto local con Supabase CLI y Docker:
+
+   ```powershell
+   supabase start
+   supabase db reset
+   supabase status
+   ```
+
+   Para ejecutar FastAPI directamente en Windows, usa `http://127.0.0.1:54321` como URL local. Para Compose, usa `http://host.docker.internal:54321`, que apunta desde el contenedor al Supabase local. Copia la clave anon que muestre Supabase al `.env`. En un proyecto remoto nuevo, vincula el proyecto con `supabase link` y aplica las migraciones con `supabase db push`. Si el proyecto ya contiene el esquema inicial, reconcilia primero su historial de migraciones; no vuelvas a ejecutar a ciegas la migración inicial.
+5. En Supabase Auth, habilita registro con correo. La configuración local incluida desactiva la confirmación de correo para desarrollo; en un proyecto hospedado configura el sitio/URL de redirección y la confirmación según el flujo que quieras ofrecer.
+
+La migración `20261101000000_profile_weight_phase1.sql` añade el objetivo, el nombre opcional del gimnasio y los registros de peso con acceso propio por RLS. El gimnasio no recibe acceso a estos datos.
+
+## Desarrollo local
+
+Desde la raíz, crea y configura `.env` siguiendo la sección anterior. En terminales separadas:
 
 ```powershell
-cd frontend
+Set-Location backend
+uv sync
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+```powershell
+Set-Location frontend
 npm.cmd install
 npm.cmd start
 ```
 
-La portada estará disponible en `http://localhost:4200`. Usa “Probar la demo” para abrir el registro de entrenamientos. Para compilarla:
+Abre `http://localhost:4200`. El servidor de desarrollo de Angular reenvía `/api` a FastAPI en el puerto 8000.
+
+## Docker Compose
+
+Con Docker iniciado y `.env` configurado desde la raíz:
 
 ```powershell
-npm.cmd run build
+docker compose up --build
 ```
 
-Las pruebas del registro de entrenamientos se ejecutan con:
+La web queda en `http://localhost:4200`; FastAPI se expone en `http://localhost:8000`. Compose levanta la web y la API. Supabase/PostgreSQL es un servicio independiente configurado por URL, para permitir desplegar cada componente por separado.
+
+## Pruebas
 
 ```powershell
-npx.cmd ng test --watch=false --include=src/app/core/workout/workout-storage.service.spec.ts
+Set-Location frontend
+npx.cmd ng test --watch=false --include=src/app/core/auth/auth.service.spec.ts --include=src/app/core/units/units.service.spec.ts --include=src/app/core/workout/workout-storage.service.spec.ts
 ```
 
-La suite completa todavía contiene archivos `*.spec.ts` vacíos del esqueleto inicial, por lo que Vitest informa errores de “No test suite found” al ejecutarla sin filtros.
+```powershell
+Set-Location backend
+uv run pytest
+```
 
-## Arquitectura prevista
+Con Supabase CLI y Docker también se pueden ejecutar las pruebas SQL/RLS con `supabase test db`.
 
-- `frontend/`: Angular para la experiencia de usuario.
-- `backend/`: FastAPI para la API de la aplicación.
-- `supabase/`: PostgreSQL, autenticación y políticas RLS.
+## Arquitectura
 
-El esquema inicial de Supabase se encuentra en `supabase/migrations/`. La conexión con FastAPI y Supabase se incorporará en una siguiente etapa; el frontend actual no requiere credenciales ni configura acceso remoto.
+Consulta [docs/arquitectura.md](docs/arquitectura.md) y [docs/modelo-datos.md](docs/modelo-datos.md). Las claves y los secretos se cargan desde `.env`; el navegador nunca recibe credenciales de Supabase.

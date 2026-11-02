@@ -1,0 +1,364 @@
+from collections.abc import Mapping
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+
+from app.api.deps import (
+    ACCESS_COOKIE,
+    REFRESH_COOKIE,
+    CurrentUser,
+    SupabaseDependency,
+    clear_session_cookies,
+    require_same_origin,
+)
+from app.core.config import Settings
+from app.db.supabase_gateway import (
+    SupabaseGateway,
+    SupabaseRequestError,
+    SupabaseUnavailableError,
+)
+from app.schemas.account import (
+    AuthStateResponse,
+    AuthenticatedUserResponse,
+    ProfileResponse,
+    ProfileUpdateRequest,
+    SignInRequest,
+    SignUpRequest,
+    WeightEntryCreateRequest,
+    WeightEntryResponse,
+)
+
+router = APIRouter()
+
+
+@router.post(
+    "/auth/signup",
+    status_code=status.HTTP_201_CREATED,
+    response_model=AuthStateResponse,
+    dependencies=[Depends(require_same_origin)],
+)
+async def sign_up(
+    body: SignUpRequest,
+    response: Response,
+    gateway: SupabaseDependency,
+) -> AuthStateResponse:
+    try:
+        auth_result = await gateway.sign_up(
+            body.email,
+            body.password,
+            body.display_name,
+        )
+    except SupabaseRequestError as error:
+        if error.status_code == 429:
+            raise _rate_limited() from error
+        if error.status_code < 500:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No se pudo crear la cuenta. Verifica los datos e inténtalo nuevamente.",
+            ) from error
+        raise _supabase_unavailable() from error
+    except SupabaseUnavailableError as error:
+        raise _supabase_unavailable() from error
+
+    user = _public_user(auth_result.get("user"))
+    authenticated = _has_session(auth_result)
+    if user is None:
+        raise _supabase_unavailable()
+    if authenticated:
+        _set_session_cookies(response, auth_result, gateway.settings)
+    return AuthStateResponse(authenticated=authenticated, user=user)
+
+
+@router.post(
+    "/auth/login",
+    response_model=AuthStateResponse,
+    dependencies=[Depends(require_same_origin)],
+)
+async def sign_in(
+    body: SignInRequest,
+    response: Response,
+    gateway: SupabaseDependency,
+) -> AuthStateResponse:
+    try:
+        auth_result = await gateway.sign_in(body.email, body.password)
+    except SupabaseRequestError as error:
+        if error.status_code == 429:
+            raise _rate_limited() from error
+        if error.status_code < 500:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Correo o contraseña incorrectos.",
+            ) from error
+        raise _supabase_unavailable() from error
+    except SupabaseUnavailableError as error:
+        raise _supabase_unavailable() from error
+
+    if not _has_session(auth_result):
+        raise _supabase_unavailable()
+    user = _public_user(auth_result.get("user"))
+    if user is None:
+        raise _supabase_unavailable()
+    _set_session_cookies(response, auth_result, gateway.settings)
+    return AuthStateResponse(
+        authenticated=True,
+        user=user,
+    )
+
+
+@router.get("/auth/session", response_model=AuthStateResponse)
+async def get_session(user: CurrentUser) -> AuthStateResponse:
+    return AuthStateResponse(
+        authenticated=True,
+        user=AuthenticatedUserResponse(id=user.id, email=user.email),
+    )
+
+
+@router.post(
+    "/auth/logout",
+    dependencies=[Depends(require_same_origin)],
+)
+async def sign_out(
+    request: Request,
+    response: Response,
+    gateway: SupabaseDependency,
+) -> dict[str, bool | str]:
+    access_token = request.cookies.get(ACCESS_COOKIE)
+    refresh_token = request.cookies.get(REFRESH_COOKIE)
+    result: dict[str, bool | str] = {"signed_out": True}
+
+    try:
+        await _revoke_session(gateway, access_token, refresh_token)
+    except SupabaseRequestError as error:
+        if error.status_code == 429:
+            response.status_code = status.HTTP_429_TOO_MANY_REQUESTS
+            result = {
+                "signed_out": False,
+                "detail": "Demasiados intentos. Espera un momento antes de volver a intentarlo.",
+            }
+        elif error.status_code >= 500:
+            response.status_code = status.HTTP_502_BAD_GATEWAY
+            result = {
+                "signed_out": False,
+                "detail": "El servicio de autenticación no está disponible.",
+            }
+        else:
+            response.status_code = status.HTTP_502_BAD_GATEWAY
+            result = {
+                "signed_out": False,
+                "detail": "No se pudo cerrar la sesión en el servicio de autenticación.",
+            }
+    except SupabaseUnavailableError:
+        response.status_code = status.HTTP_502_BAD_GATEWAY
+        result = {
+            "signed_out": False,
+            "detail": "El servicio de autenticación no está disponible.",
+        }
+    finally:
+        clear_session_cookies(response, gateway.settings.cookie_secure)
+
+    return result
+
+
+@router.get("/account/profile", response_model=ProfileResponse)
+async def get_profile(
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> ProfileResponse:
+    try:
+        profile = await gateway.get_profile(
+            user.access_token,
+            str(user.id),
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró el perfil de esta cuenta.",
+        )
+    return ProfileResponse.model_validate(profile)
+
+
+@router.patch(
+    "/account/profile",
+    response_model=ProfileResponse,
+    dependencies=[Depends(require_same_origin)],
+)
+async def update_profile(
+    body: ProfileUpdateRequest,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> ProfileResponse:
+    fields = body.model_dump(exclude_unset=True)
+    if not fields:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Indica al menos un campo para actualizar.",
+        )
+    if "display_name" in fields and fields["display_name"] is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="El nombre no puede estar vacío.",
+        )
+    if "unit_system" in fields and fields["unit_system"] is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Selecciona un sistema de unidades.",
+        )
+
+    try:
+        profile = await gateway.update_profile(
+            user.access_token,
+            str(user.id),
+            fields,
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró el perfil de esta cuenta.",
+        )
+    return ProfileResponse.model_validate(profile)
+
+
+@router.get(
+    "/account/weight-entries",
+    response_model=list[WeightEntryResponse],
+)
+async def list_weight_entries(
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> list[WeightEntryResponse]:
+    try:
+        rows = await gateway.list_weight_entries(
+            user.access_token,
+            str(user.id),
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    return [WeightEntryResponse.model_validate(row) for row in rows]
+
+
+@router.post(
+    "/account/weight-entries",
+    response_model=WeightEntryResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_same_origin)],
+)
+async def create_weight_entry(
+    body: WeightEntryCreateRequest,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> WeightEntryResponse:
+    try:
+        entry = await gateway.create_weight_entry(
+            user.access_token,
+            str(user.id),
+            body.recorded_on.isoformat(),
+            str(body.weight_kg),
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    if entry is None:
+        raise _supabase_unavailable()
+    return WeightEntryResponse.model_validate(entry)
+
+
+async def _revoke_session(
+    gateway: SupabaseGateway,
+    access_token: str | None,
+    refresh_token: str | None,
+) -> None:
+    if access_token:
+        try:
+            await gateway.sign_out(access_token)
+            return
+        except SupabaseRequestError as error:
+            if error.status_code not in (400, 401):
+                raise
+
+    if not refresh_token:
+        return
+
+    try:
+        session = await gateway.refresh_session(refresh_token)
+    except SupabaseRequestError as error:
+        if error.status_code in (400, 401):
+            return
+        raise
+
+    renewed_access_token = session.get("access_token")
+    if isinstance(renewed_access_token, str) and renewed_access_token:
+        try:
+            await gateway.sign_out(renewed_access_token)
+        except SupabaseRequestError as error:
+            if error.status_code not in (400, 401):
+                raise
+
+
+def _has_session(auth_result: Mapping[str, Any]) -> bool:
+    return all(
+        isinstance(auth_result.get(field), str) and auth_result[field]
+        for field in ("access_token", "refresh_token")
+    )
+
+
+def _public_user(value: Any) -> AuthenticatedUserResponse | None:
+    if not isinstance(value, dict) or not value.get("id"):
+        return None
+    try:
+        return AuthenticatedUserResponse(
+            id=value["id"],
+            email=value.get("email"),
+        )
+    except (TypeError, ValueError):
+        return None
+
+
+def _set_session_cookies(
+    response: Response,
+    session: Mapping[str, Any],
+    settings: Settings,
+) -> None:
+    access_token = session.get("access_token")
+    refresh_token = session.get("refresh_token")
+    if not isinstance(access_token, str) or not access_token:
+        raise _supabase_unavailable()
+    if not isinstance(refresh_token, str) or not refresh_token:
+        raise _supabase_unavailable()
+    expires_in = session.get("expires_in", 3600)
+    if not isinstance(expires_in, int) or expires_in <= 0:
+        raise _supabase_unavailable()
+
+    response.set_cookie(
+        ACCESS_COOKIE,
+        access_token,
+        max_age=expires_in,
+        path="/api",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+    response.set_cookie(
+        REFRESH_COOKIE,
+        refresh_token,
+        max_age=settings.refresh_cookie_max_age_seconds,
+        path="/api",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+
+def _rate_limited() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail="Demasiados intentos. Espera un momento antes de volver a intentarlo.",
+    )
+
+
+def _supabase_unavailable() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail="El servicio de datos no está disponible. Inténtalo nuevamente.",
+    )

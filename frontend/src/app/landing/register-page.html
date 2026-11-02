@@ -1,0 +1,61 @@
+<main class="login-shell">
+  <a class="brand login-brand" routerLink="/">
+    <span class="brand-mark">F</span>
+    <span>fitsync<span class="brand-dot">.</span></span>
+  </a>
+  <section class="login-card">
+    <p class="eyebrow">EMPIEZA A REGISTRAR TU PROGRESO</p>
+    <h1>Crear cuenta</h1>
+    <p class="login-description">Tu cuenta mantiene tu perfil y tus objetivos privados.</p>
+    @if (error()) {
+      <div class="login-notice login-error" role="alert"><p>{{ error() }}</p></div>
+    }
+    @if (notice()) {
+      <div class="login-notice" role="status"><p>{{ notice() }}</p></div>
+    }
+    <form class="auth-form" (ngSubmit)="submit()">
+      <label>
+        <span>Nombre</span>
+        <input
+          type="text"
+          name="displayName"
+          autocomplete="name"
+          maxlength="100"
+          required
+          [ngModel]="displayName()"
+          (ngModelChange)="displayName.set($event)"
+        />
+      </label>
+      <label>
+        <span>Correo electrónico</span>
+        <input
+          type="email"
+          name="email"
+          autocomplete="email"
+          required
+          [ngModel]="email()"
+          (ngModelChange)="email.set($event)"
+        />
+      </label>
+      <label>
+        <span>Contraseña (mínimo 8 caracteres)</span>
+        <input
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          minlength="8"
+          maxlength="128"
+          required
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+        />
+      </label>
+      <button class="button button-primary login-demo-button" type="submit" [disabled]="submitting()">
+        {{ submitting() ? 'Creando cuenta…' : 'Crear cuenta' }} <span>→</span>
+      </button>
+    </form>
+    <p class="register-prompt">¿Ya tienes cuenta? <a routerLink="/login">Iniciar sesión</a></p>
+    <a class="login-back-link" routerLink="/">← Volver a FitSync</a>
+  </section>
+  <p class="login-footnote">No compartimos tus registros personales con gimnasios.</p>
+</main>

@@ -19,6 +19,7 @@
     <nav id="mobile-site-navigation" class="mobile-site-navigation" aria-label="Navegación principal">
       <button (click)="view.set('home'); showExercisePicker.set(false); mobileMenuOpen.set(false)">Resumen</button>
       <button (click)="view.set('history'); showExercisePicker.set(false); mobileMenuOpen.set(false)">Historial</button>
+      <a routerLink="/profile" (click)="mobileMenuOpen.set(false)">Mi perfil</a>
       @if (activeWorkout()) {
         <button (click)="showExercisePicker.set(false); mobileMenuOpen.set(false)">Sesión activa</button>
       }
@@ -65,13 +66,13 @@
         <span class="privacy-icon">◈</span>
         <div>
           <strong>Tus datos, tuyos</strong>
-          <p>En esta primera versión se guardan en este dispositivo.</p>
+          <p>La demo guarda tus entrenamientos solo en este dispositivo.</p>
         </div>
       </div>
-      <div class="profile-chip">
+      <a class="profile-chip" routerLink="/profile">
         <span class="avatar">FS</span>
         <span><strong>Mi espacio</strong><small>Entrenamiento personal</small></span>
-      </div>
+      </a>
     </div>
   </aside>
 
@@ -80,7 +81,7 @@
       <div class="breadcrumb"><span>FitSync</span><span class="breadcrumb-separator">/</span>
         <strong>{{ activeWorkout() ? 'Entrenamiento en curso' : view() === 'history' ? 'Historial' : 'Resumen' }}</strong>
       </div>
-      <span class="local-badge"><span class="status-dot"></span> Guardado en este dispositivo</span>
+      <span class="local-badge"><span class="status-dot"></span> Demo local · guardado en este dispositivo</span>
     </header>
 
     @if (storageError()) {
