@@ -2196,3 +2196,355 @@
     display: grid;
   }
 }
+
+.app-shell.light-mode {
+  color-scheme: light;
+  --canvas: #f6f8fc;
+  --surface: #fff;
+  --surface-recessed: #f8fafc;
+  --surface-raised: #f1f5f9;
+  --surface-high: #e2e8f0;
+  --text-primary: #111827;
+  --text-secondary: #52627b;
+  --text-muted: #7b8ba4;
+  --border: #e2e8f0;
+  --border-strong: #d7e0eb;
+  --primary: #b7f500;
+  --primary-hover: #a7e000;
+  --primary-active: #96ca00;
+  --secondary: #008b5e;
+  --danger: #dc4c4c;
+  background: var(--canvas);
+  color: var(--text-primary);
+}
+
+.app-shell.light-mode .sidebar {
+  background: #fff;
+  border-right: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 18px 19px;
+  width: 192px;
+}
+
+.app-shell.light-mode .main-content {
+  margin-left: 192px;
+}
+
+.app-shell.light-mode .brand {
+  color: var(--text-primary);
+  font-size: 15px;
+  gap: 9px;
+}
+
+.app-shell.light-mode .brand-mark {
+  background: #111827;
+  border: 1px solid #293345;
+  border-radius: 6px;
+  color: var(--primary);
+  height: 30px;
+  width: 30px;
+}
+
+.app-shell.light-mode .brand-dot,
+.app-shell.light-mode .nav-link.active .nav-icon,
+.app-shell.light-mode .privacy-icon,
+.app-shell.light-mode .history-details summary {
+  color: var(--secondary);
+}
+
+.app-shell.light-mode .sidebar-label {
+  color: #8798b0;
+  margin-top: 26px;
+}
+
+.app-shell.light-mode .nav-link {
+  border-radius: 7px;
+  color: #334155;
+  font-size: 11px;
+  padding: 9px 10px;
+}
+
+.app-shell.light-mode .nav-link:hover:not(:disabled),
+.app-shell.light-mode .nav-link.active {
+  background: #f1f5f9;
+  color: #111827;
+}
+
+.app-shell.light-mode .nav-link.active {
+  box-shadow: inset 3px 0 #92d900;
+}
+
+.app-shell.light-mode .nav-link.active .nav-icon {
+  color: var(--secondary);
+}
+
+.app-shell.light-mode .privacy-note {
+  background: #f8fafc;
+  border-color: var(--border);
+}
+
+.app-shell.light-mode .privacy-note strong,
+.app-shell.light-mode .profile-chip strong {
+  color: var(--text-primary);
+}
+
+.app-shell.light-mode .privacy-note p,
+.app-shell.light-mode .profile-chip small {
+  color: var(--text-secondary);
+}
+
+.app-shell.light-mode .profile-chip {
+  border-color: var(--border);
+}
+
+.app-shell.light-mode .avatar {
+  background: #f1f5f9;
+  border-color: var(--border-strong);
+  color: var(--secondary);
+}
+
+.app-shell.light-mode .topbar {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: var(--border);
+  gap: 14px;
+  height: 48px;
+  padding: 0 24px;
+}
+
+.app-shell.light-mode .breadcrumb {
+  color: #52627b;
+  flex: 1 1 auto;
+}
+
+.app-shell.light-mode .breadcrumb strong {
+  color: var(--text-primary);
+}
+
+.app-shell.light-mode .local-badge {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  border-radius: 20px;
+  color: #52627b;
+  flex: 0 0 auto;
+  font-size: 9px;
+}
+
+.app-shell.light-mode .local-badge .status-dot {
+  background: #10b981;
+}
+
+.app-shell.light-mode .page-wrap {
+  max-width: 1040px;
+  padding: 24px 36px 46px;
+}
+
+.app-shell.light-mode .eyebrow {
+  color: var(--secondary);
+  font-size: 9px;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.app-shell.light-mode .page-heading h1 {
+  color: #111827;
+  font-size: clamp(24px, 3.2vw, 29px);
+  letter-spacing: -0.8px;
+}
+
+.app-shell.light-mode .page-description {
+  color: #52627b;
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.app-shell.light-mode .button {
+  border-radius: 7px;
+  min-height: 36px;
+}
+
+.app-shell.light-mode .button-primary {
+  background: var(--primary);
+  color: #111827;
+}
+
+.app-shell.light-mode .button-primary:hover {
+  background: var(--primary-hover);
+}
+
+.app-shell.light-mode .history-list {
+  gap: 12px;
+}
+
+.app-shell.light-mode .history-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 3%);
+  column-gap: 15px;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  padding: 17px;
+}
+
+.app-shell.light-mode .history-date {
+  background: #111827;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  flex-basis: 48px;
+  min-height: 48px;
+}
+
+.app-shell.light-mode .history-day {
+  color: #fff;
+  font-size: 17px;
+}
+
+.app-shell.light-mode .history-title-row h2 {
+  color: #111827;
+  font-size: 14px;
+}
+
+.app-shell.light-mode .completed-tag {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 12px;
+  color: #047857;
+  font-size: 9px;
+  padding: 3px 7px;
+}
+
+.app-shell.light-mode .history-subtitle,
+.app-shell.light-mode .history-stats,
+.app-shell.light-mode .history-exercise div {
+  color: #52627b;
+}
+
+.app-shell.light-mode .history-stats {
+  font-size: 9px;
+}
+
+.app-shell.light-mode .history-details {
+  border-color: #e2e8f0;
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.app-shell.light-mode .history-details summary {
+  color: #047857;
+}
+
+.app-shell.light-mode .history-exercise strong {
+  color: #111827;
+}
+
+.app-shell.light-mode .history-notes {
+  border-color: #10b981;
+  color: #52627b;
+}
+
+.app-shell.light-mode .history-card,
+.app-shell.light-mode .stat-card,
+.app-shell.light-mode .recent-list,
+.app-shell.light-mode .recent-empty,
+.app-shell.light-mode .exercise-card,
+.app-shell.light-mode .notes-card,
+.app-shell.light-mode .picker-card,
+.app-shell.light-mode .empty-state {
+  background: #fff;
+  border-color: var(--border);
+}
+
+.app-shell.light-mode .storage-alert {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #881337;
+}
+
+@media (max-width: 900px) {
+  .app-shell.light-mode .sidebar {
+    width: 205px;
+  }
+
+  .app-shell.light-mode .main-content {
+    margin-left: 205px;
+  }
+
+  .app-shell.light-mode .history-main {
+    padding-right: 0;
+  }
+
+  .app-shell.light-mode .history-stats {
+    margin-top: 12px;
+    position: static;
+  }
+}
+
+@media (max-width: 650px) {
+  .app-shell.light-mode .main-content {
+    margin-left: 0;
+  }
+
+  .app-shell.light-mode .mobile-header,
+  .app-shell.light-mode .mobile-site-navigation {
+    background: #fff;
+    border-color: var(--border);
+  }
+
+  .app-shell.light-mode .mobile-header .brand {
+    color: var(--text-primary);
+  }
+
+  .app-shell.light-mode .mobile-menu-toggle {
+    background: #fff;
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  .app-shell.light-mode .mobile-site-navigation button,
+  .app-shell.light-mode .mobile-site-navigation a {
+    color: var(--text-secondary);
+  }
+
+  .app-shell.light-mode .topbar {
+    height: auto;
+    min-height: 54px;
+    padding: 8px 17px;
+  }
+
+  .app-shell.light-mode .local-badge {
+    display: none;
+  }
+
+  .app-shell.light-mode .page-wrap {
+    padding: 24px 17px 28px;
+  }
+
+  .app-shell.light-mode .history-main {
+    padding-right: 0;
+  }
+
+  .app-shell.light-mode .history-card {
+    grid-template-columns: 39px minmax(0, 1fr);
+  }
+
+  .app-shell.light-mode .history-stats {
+    justify-content: flex-start;
+    margin-top: 12px;
+    position: static;
+  }
+}
+
+@media (min-width: 901px) {
+  .app-shell.light-mode .history-main {
+    padding-right: 300px;
+    position: relative;
+  }
+
+  .app-shell.light-mode .history-stats {
+    margin-top: 0;
+    position: absolute;
+    right: 0;
+    top: 8px;
+  }
+}

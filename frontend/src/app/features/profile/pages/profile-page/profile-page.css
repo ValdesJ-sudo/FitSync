@@ -1,8 +1,8 @@
 :host {
   display: block;
   min-height: 100vh;
-  color: #f8fafc;
-  background: #090d16;
+  color: var(--profile-text-primary);
+  background: var(--profile-canvas);
 }
 
 .profile-shell {
@@ -20,7 +20,7 @@
 }
 
 .profile-header {
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--profile-border);
   min-height: 76px;
 }
 
@@ -30,7 +30,7 @@
 
 .brand {
   align-items: center;
-  color: #f8fafc;
+  color: var(--profile-text-primary);
   display: inline-flex;
   font-size: 20px;
   font-weight: 750;
@@ -40,10 +40,10 @@
 
 .brand-mark {
   align-items: center;
-  background: #1e293b;
-  border: 1px solid #334155;
+  background: var(--profile-surface-raised);
+  border: 1px solid var(--profile-border-strong);
   border-radius: 4px;
-  color: #38bdf8;
+  color: var(--profile-secondary);
   display: inline-flex;
   height: 33px;
   justify-content: center;
@@ -51,14 +51,14 @@
 }
 
 .brand-dot {
-  color: #38bdf8;
+  color: var(--profile-secondary);
 }
 
 .profile-header nav a,
 .text-button {
   background: none;
   border: 0;
-  color: #94a3b8;
+  color: var(--profile-text-secondary);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -67,7 +67,7 @@
 
 .profile-header nav a:hover,
 .text-button:hover {
-  color: #f8fafc;
+  color: var(--profile-text-primary);
 }
 
 .profile-content {
@@ -77,7 +77,7 @@
 }
 
 .eyebrow {
-  color: #94a3b8;
+  color: var(--profile-text-secondary);
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 1.2px;
@@ -100,7 +100,7 @@ h1 {
 .goal-summary,
 .empty-state,
 .loading-message {
-  color: #94a3b8;
+  color: var(--profile-text-secondary);
   line-height: 1.6;
 }
 
@@ -109,8 +109,8 @@ h1 {
 }
 
 .profile-card {
-  background: #0f172a;
-  border: 1px solid #1e293b;
+  background: var(--profile-surface);
+  border: 1px solid var(--profile-border);
   border-radius: 10px;
   margin-top: 18px;
   padding: clamp(20px, 4vw, 30px);
@@ -130,13 +130,13 @@ h1 {
 
 .account-email,
 .current-weight {
-  color: #94a3b8;
+  color: var(--profile-text-secondary);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
 .current-weight {
-  color: #38bdf8;
+  color: var(--profile-secondary);
   font-size: 20px;
   font-weight: 700;
 }
@@ -154,17 +154,17 @@ label {
 }
 
 label > span {
-  color: #cbd5e1;
+  color: var(--profile-text-secondary);
   font-size: 13px;
   font-weight: 600;
 }
 
 input,
 select {
-  background: #0b1120;
-  border: 1px solid #334155;
+  background: var(--profile-surface-recessed);
+  border: 1px solid var(--profile-border-strong);
   border-radius: 5px;
-  color: #f8fafc;
+  color: var(--profile-text-primary);
   min-height: 42px;
   padding: 0 12px;
   width: 100%;
@@ -174,18 +174,18 @@ input:focus,
 select:focus,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid var(--profile-secondary);
   outline-offset: 2px;
 }
 
 label small {
-  color: #64748b;
+  color: var(--profile-text-muted);
   font-size: 11px;
   line-height: 1.45;
 }
 
 .primary-button {
-  background: #1d4ed8;
+  background: var(--profile-primary);
   border: 0;
   border-radius: 5px;
   color: white;
@@ -198,7 +198,7 @@ label small {
 }
 
 .primary-button:hover:not(:disabled) {
-  background: #1e40af;
+  background: var(--profile-primary-hover);
 }
 
 .primary-button:disabled {
@@ -221,20 +221,20 @@ label small {
 
 .weight-history li {
   align-items: center;
-  border-top: 1px solid #1e293b;
-  color: #94a3b8;
+  border-top: 1px solid var(--profile-border);
+  color: var(--profile-text-secondary);
   display: flex;
   justify-content: space-between;
   padding: 14px 0;
 }
 
 .weight-history strong {
-  color: #f8fafc;
+  color: var(--profile-text-primary);
   font-size: 14px;
 }
 
 .empty-state {
-  border-top: 1px solid #1e293b;
+  border-top: 1px solid var(--profile-border);
   margin: 20px 0 0;
   padding-top: 18px;
 }
@@ -248,15 +248,15 @@ label small {
 }
 
 .profile-alert {
-  background: #2a1118;
-  border-color: #7f1d1d;
-  color: #fecaca;
+  background: var(--profile-danger-bg);
+  border-color: var(--profile-danger-border);
+  color: var(--profile-danger-text);
 }
 
 .profile-notice {
-  background: #10251c;
-  border-color: #166534;
-  color: #bbf7d0;
+  background: var(--profile-success-bg);
+  border-color: var(--profile-success-border);
+  color: var(--profile-success-text);
 }
 
 @media (max-width: 640px) {

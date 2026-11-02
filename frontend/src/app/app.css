@@ -2,3 +2,47 @@
   display: block;
   min-height: 100vh;
 }
+
+.global-theme-switch {
+  align-items: center;
+  background: var(--app-switch-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+  bottom: 18px;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 12%);
+  display: inline-flex;
+  gap: 3px;
+  padding: 4px;
+  position: fixed;
+  right: 18px;
+  z-index: 20;
+}
+
+.global-theme-switch button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--app-text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 7px 9px;
+}
+
+.global-theme-switch button.active {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  color: var(--app-text-primary);
+}
+
+.global-theme-switch button span {
+  margin-right: 3px;
+}
+
+@media (max-width: 650px) {
+  .global-theme-switch {
+    bottom: 12px;
+    right: 12px;
+  }
+}

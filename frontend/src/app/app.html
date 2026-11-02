@@ -1,1 +1,15 @@
 <router-outlet />
+<div class="global-theme-switch" role="group" aria-label="Tema de color">
+  <button
+    type="button"
+    [class.active]="theme.isLight()"
+    [attr.aria-pressed]="theme.isLight()"
+    (click)="theme.setLightMode(true)"
+  ><span aria-hidden="true">☼</span> Claro</button>
+  <button
+    type="button"
+    [class.active]="!theme.isLight()"
+    [attr.aria-pressed]="!theme.isLight()"
+    (click)="theme.setLightMode(false)"
+  ><span aria-hidden="true">☾</span> Oscuro</button>
+</div>

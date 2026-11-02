@@ -1,16 +1,16 @@
 :host {
-  --canvas: #090d16;
-  --surface: #0f172a;
-  --surface-recessed: #0b1120;
-  --surface-raised: #1e293b;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --border: #1e293b;
-  --border-strong: #334155;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --secondary: #38bdf8;
+  --canvas: var(--app-canvas);
+  --surface: var(--app-surface);
+  --surface-recessed: var(--app-surface-recessed);
+  --surface-raised: var(--app-surface-raised);
+  --text-primary: var(--app-text-primary);
+  --text-secondary: var(--app-text-secondary);
+  --text-muted: var(--app-text-muted);
+  --border: var(--app-border);
+  --border-strong: var(--app-border-strong);
+  --primary: var(--app-primary);
+  --primary-hover: var(--app-primary-hover);
+  --secondary: var(--app-secondary);
   background: var(--canvas);
   color: var(--text-primary);
   display: block;
@@ -667,8 +667,9 @@
 }
 
 .login-error {
-  border-color: #7f1d1d;
-  color: #fecaca;
+  background: var(--app-danger-bg);
+  border-color: var(--app-danger-border);
+  color: var(--app-danger-text);
 }
 
 .auth-form {
@@ -821,7 +822,7 @@
 
   .site-nav {
     align-items: stretch;
-    background: #0a0e17;
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 4px;
     display: none;

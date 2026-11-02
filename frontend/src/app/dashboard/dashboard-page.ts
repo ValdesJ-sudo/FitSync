@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { WorkoutStorageService } from '../core/workout/workout-storage.service';
+import { ThemeService } from '../core/theme/theme.service';
 import { WorkoutSession, WorkoutSet } from '../core/workout/workout.models';
 
 type AppView = 'home' | 'history';
@@ -29,6 +30,7 @@ const EXERCISES = [
 })
 export class DashboardPage {
   readonly workoutStore = inject(WorkoutStorageService);
+  readonly theme = inject(ThemeService);
   readonly today = new Date();
   readonly mobileMenuOpen = signal(false);
   readonly view = signal<AppView>('home');

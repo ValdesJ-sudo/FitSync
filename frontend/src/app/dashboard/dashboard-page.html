@@ -1,4 +1,4 @@
-<div class="app-shell">
+<div class="app-shell" [class.light-mode]="theme.isLight()">
   <header class="mobile-header">
     <a class="brand" routerLink="/">
       <span class="brand-mark">F</span>
@@ -289,22 +289,22 @@
                   @if (session.notes) {
                     <p class="history-notes">“{{ session.notes }}”</p>
                   }
-                  <details class="history-details">
-                    <summary>Ver ejercicios y series</summary>
-                    <div class="history-exercises">
-                      @for (exercise of session.exercises; track exercise.id) {
-                        <div class="history-exercise">
-                          <strong>{{ exercise.name }}</strong>
-                          <div>
-                            @for (set of exercise.sets; track set.id; let last = $last) {
-                              <span>{{ exerciseSetLabel(set) }}@if (!last) {<span> · </span>}</span>
-                            }
-                          </div>
-                        </div>
-                      }
-                    </div>
-                  </details>
                 </div>
+                <details class="history-details">
+                  <summary>Ver ejercicios y series</summary>
+                  <div class="history-exercises">
+                    @for (exercise of session.exercises; track exercise.id) {
+                      <div class="history-exercise">
+                        <strong>{{ exercise.name }}</strong>
+                        <div>
+                          @for (set of exercise.sets; track set.id; let last = $last) {
+                            <span>{{ exerciseSetLabel(set) }}@if (!last) {<span> · </span>}</span>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </details>
               </article>
             }
           </div>
