@@ -75,3 +75,59 @@ class WeightEntryResponse(BaseModel):
     id: UUID
     recorded_on: date
     weight_kg: Decimal
+
+
+class WorkoutSetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str | None = None
+    reps: int | None = Field(default=None, gt=0, le=1000)
+    weight_kg: Decimal | None = Field(default=None, gt=0, le=1000)
+
+
+class WorkoutExerciseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str | None = None
+    name: str = Field(min_length=1, max_length=120)
+    sets: list[WorkoutSetRequest] = Field(default_factory=list)
+
+
+class WorkoutSessionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str | None = None
+    name: str = Field(min_length=1, max_length=120)
+    started_at: str
+    ended_at: str | None = None
+    notes: str = ""
+    exercises: list[WorkoutExerciseRequest] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("El nombre del entrenamiento no puede estar vacío.")
+        return cleaned
+
+
+class WorkoutSetResponse(BaseModel):
+    id: UUID
+    reps: int | None = None
+    weight_kg: Decimal | None = None
+
+
+class WorkoutExerciseResponse(BaseModel):
+    id: UUID
+    name: str
+    sets: list[WorkoutSetResponse] = Field(default_factory=list)
+
+
+class WorkoutSessionResponse(BaseModel):
+    id: UUID
+    name: str
+    started_at: str
+    ended_at: str | None = None
+    notes: str
+    exercises: list[WorkoutExerciseResponse] = Field(default_factory=list)

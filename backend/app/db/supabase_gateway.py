@@ -152,6 +152,226 @@ class SupabaseGateway:
         )
         return rows[0] if rows else None
 
+    async def list_workout_sessions(
+        self,
+        access_token: str,
+        user_id: str,
+    ) -> list[dict[str, Any]]:
+        sessions = await self._request_json(
+            "GET",
+            "rest/v1/workout_sessions",
+            access_token=access_token,
+            params={
+                "select": "id,name,started_at,ended_at,notes",
+                "user_id": f"eq.{user_id}",
+                "order": "started_at.desc",
+            },
+        )
+        if not sessions:
+            return []
+
+        session_ids = [str(session["id"]) for session in sessions]
+        sets = await self._request_json(
+            "GET",
+            "rest/v1/workout_sets",
+            access_token=access_token,
+            params={
+                "select": "id,session_id,exercise_id,reps,weight_kg",
+                "user_id": f"eq.{user_id}",
+                "session_id": "in.(%s)" % ",".join(session_ids),
+                "order": "session_id.asc,created_at.asc",
+            },
+        )
+        if not sets:
+            return [
+                {
+                    "id": session["id"],
+                    "name": session["name"],
+                    "started_at": session["started_at"],
+                    "ended_at": session.get("ended_at"),
+                    "notes": session.get("notes", ""),
+                    "exercises": [],
+                }
+                for session in sessions
+            ]
+
+        exercise_ids = {str(set_row["exercise_id"]) for set_row in sets}
+        exercises = await self._request_json(
+            "GET",
+            "rest/v1/exercises",
+            access_token=access_token,
+            params={
+                "select": "id,name",
+                "id": "in.(%s)" % ",".join(sorted(exercise_ids)),
+            },
+        )
+        exercise_names = {str(exercise["id"]): exercise["name"] for exercise in exercises}
+
+        grouped: dict[str, list[dict[str, Any]]] = {session_id: [] for session_id in session_ids}
+        for set_row in sets:
+            session_id = str(set_row["session_id"])
+            exercise_id = str(set_row["exercise_id"])
+            exercise_name = exercise_names.get(exercise_id, "Ejercicio")
+            exercise = next((item for item in grouped[session_id] if item["name"] == exercise_name), None)
+            if exercise is None:
+                exercise = {"id": exercise_id, "name": exercise_name, "sets": []}
+                grouped[session_id].append(exercise)
+            exercise["sets"].append(
+                {
+                    "id": set_row["id"],
+                    "reps": set_row.get("reps"),
+                    "weight_kg": set_row.get("weight_kg"),
+                }
+            )
+
+        return [
+            {
+                "id": session["id"],
+                "name": session["name"],
+                "started_at": session["started_at"],
+                "ended_at": session.get("ended_at"),
+                "notes": session.get("notes", ""),
+                "exercises": grouped.get(str(session["id"]), []),
+            }
+            for session in sessions
+        ]
+
+    async def create_workout_session(
+        self,
+        access_token: str,
+        user_id: str,
+        session: Mapping[str, Any],
+    ) -> dict[str, Any] | None:
+        return await self.upsert_workout_session(
+            access_token,
+            user_id,
+            session,
+        )
+
+    async def upsert_workout_session(
+        self,
+        access_token: str,
+        user_id: str,
+        session: Mapping[str, Any],
+    ) -> dict[str, Any] | None:
+        session_id = str(session.get("id") or "")
+        payload = {
+            "user_id": user_id,
+            "name": session["name"],
+            "started_at": session["started_at"],
+            "ended_at": session.get("ended_at"),
+            "notes": session.get("notes", ""),
+        }
+        if session_id:
+            payload["id"] = session_id
+
+        rows: list[dict[str, Any]] | None = None
+        if session_id:
+            rows = await self._request_json(
+                "PATCH",
+                "rest/v1/workout_sessions",
+                access_token=access_token,
+                params={"id": f"eq.{session_id}"},
+                headers={"Prefer": "return=representation"},
+                json=payload,
+            )
+        if not rows:
+            rows = await self._request_json(
+                "POST",
+                "rest/v1/workout_sessions",
+                access_token=access_token,
+                headers={"Prefer": "return=representation"},
+                json=payload,
+            )
+        if not rows:
+            return None
+
+        created_session = rows[0]
+        session_id = str(created_session["id"])
+        await self._request(
+            "DELETE",
+            "rest/v1/workout_sets",
+            access_token=access_token,
+            params={"session_id": f"eq.{session_id}"},
+        )
+
+        for exercise in session.get("exercises", []):
+            exercise_name = str(exercise["name"]).strip()
+            if not exercise_name:
+                continue
+
+            existing_exercises = await self._request_json(
+                "GET",
+                "rest/v1/exercises",
+                access_token=access_token,
+                params={
+                    "select": "id",
+                    "owner_user_id": f"eq.{user_id}",
+                    "name": f"eq.{exercise_name}",
+                    "limit": "1",
+                },
+            )
+            if existing_exercises:
+                exercise_id = str(existing_exercises[0]["id"])
+            else:
+                created_exercise = await self._request_json(
+                    "POST",
+                    "rest/v1/exercises",
+                    access_token=access_token,
+                    headers={"Prefer": "return=representation"},
+                    json={
+                        "owner_type": "user",
+                        "owner_user_id": user_id,
+                        "name": exercise_name,
+                        "muscle_group": "full_body",
+                        "equipment": "other",
+                    },
+                )
+                if not created_exercise:
+                    continue
+                exercise_id = str(created_exercise[0]["id"])
+            if not exercise_id:
+                continue
+
+            for index, set_row in enumerate(exercise.get("sets", []), start=1):
+                if set_row.get("reps") is None and set_row.get("weight_kg") is None:
+                    continue
+                await self._request_json(
+                    "POST",
+                    "rest/v1/workout_sets",
+                    access_token=access_token,
+                    headers={"Prefer": "return=representation"},
+                    json={
+                        "session_id": session_id,
+                        "user_id": user_id,
+                        "exercise_id": exercise_id,
+                        "set_number": index,
+                        "reps": set_row.get("reps"),
+                        "weight_kg": set_row.get("weight_kg"),
+                    },
+                )
+
+        return created_session
+
+    async def delete_workout_session(
+        self,
+        access_token: str,
+        user_id: str,
+        session_id: str,
+    ) -> None:
+        await self._request(
+            "DELETE",
+            "rest/v1/workout_sets",
+            access_token=access_token,
+            params={"session_id": f"eq.{session_id}", "user_id": f"eq.{user_id}"},
+        )
+        await self._request(
+            "DELETE",
+            "rest/v1/workout_sessions",
+            access_token=access_token,
+            params={"id": f"eq.{session_id}", "user_id": f"eq.{user_id}"},
+        )
+
     async def _request_json(
         self,
         method: str,

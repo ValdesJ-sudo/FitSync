@@ -118,6 +118,64 @@ class FakeSupabaseGateway:
         self.entries.insert(0, entry)
         return entry
 
+    async def list_workout_sessions(
+        self,
+        access_token: str,
+        user_id: str,
+    ) -> list[dict[str, Any]]:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        return []
+
+    async def create_workout_session(
+        self,
+        access_token: str,
+        user_id: str,
+        session: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        return await self.upsert_workout_session(access_token, user_id, session)
+
+    async def upsert_workout_session(
+        self,
+        access_token: str,
+        user_id: str,
+        session: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        exercises = []
+        for exercise in session.get("exercises", []):
+            sets = []
+            for set_item in exercise.get("sets", []):
+                sets.append({
+                    "id": str(uuid4()),
+                    "reps": set_item.get("reps"),
+                    "weight_kg": set_item.get("weight_kg"),
+                })
+            exercises.append({
+                "id": str(uuid4()),
+                "name": exercise.get("name", "Ejercicio"),
+                "sets": sets,
+            })
+        created = {
+            "id": str(uuid4()),
+            "name": session["name"],
+            "started_at": session["started_at"],
+            "ended_at": session.get("ended_at"),
+            "notes": session.get("notes", ""),
+            "exercises": exercises,
+        }
+        return created
+
+    async def delete_workout_session(
+        self,
+        access_token: str,
+        user_id: str,
+        session_id: str,
+    ) -> None:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+
 
 @pytest.fixture
 def api_client() -> Iterator[tuple[TestClient, FakeSupabaseGateway]]:
@@ -333,6 +391,34 @@ def test_invalid_weight_is_rejected_before_database_access(
 
     assert response.status_code == 422
     assert gateway.last_user_id is None
+
+
+def test_workout_session_is_saved_for_authenticated_user(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+
+    response = client.post(
+        "/api/v1/account/workouts",
+        headers={"Origin": APP_ORIGIN},
+        json={
+            "name": "Día de pecho",
+            "started_at": "2026-11-03T09:00:00Z",
+            "ended_at": "2026-11-03T10:00:00Z",
+            "notes": "Buena sesión",
+            "exercises": [
+                {
+                    "name": "Press de banca",
+                    "sets": [{"reps": 8, "weight_kg": 42.5}],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["name"] == "Día de pecho"
+    assert gateway.last_user_id == str(USER_ID)
+    assert gateway.last_access_token == "user-access-token"
 
 
 def test_write_request_requires_an_allowed_origin(

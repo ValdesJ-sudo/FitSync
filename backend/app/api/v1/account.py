@@ -26,6 +26,8 @@ from app.schemas.account import (
     SignUpRequest,
     WeightEntryCreateRequest,
     WeightEntryResponse,
+    WorkoutSessionCreateRequest,
+    WorkoutSessionResponse,
 )
 
 router = APIRouter()
@@ -263,6 +265,118 @@ async def create_weight_entry(
     if entry is None:
         raise _supabase_unavailable()
     return WeightEntryResponse.model_validate(entry)
+
+
+@router.get(
+    "/account/workouts",
+    response_model=list[WorkoutSessionResponse],
+)
+async def list_workouts(
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> list[WorkoutSessionResponse]:
+    try:
+        rows = await gateway.list_workout_sessions(
+            user.access_token,
+            str(user.id),
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    return [WorkoutSessionResponse.model_validate(row) for row in rows]
+
+
+@router.post(
+    "/account/workouts",
+    response_model=WorkoutSessionResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_same_origin)],
+)
+async def create_workout(
+    body: WorkoutSessionCreateRequest,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> WorkoutSessionResponse:
+    if not body.exercises:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Añade al menos un ejercicio antes de guardar el entrenamiento.",
+        )
+
+    try:
+        session = await gateway.upsert_workout_session(
+            user.access_token,
+            str(user.id),
+            {
+                "id": body.id,
+                "name": body.name,
+                "started_at": body.started_at,
+                "ended_at": body.ended_at,
+                "notes": body.notes,
+                "exercises": [exercise.model_dump(mode="python") for exercise in body.exercises],
+            },
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    if session is None:
+        raise _supabase_unavailable()
+    return WorkoutSessionResponse.model_validate(session)
+
+
+@router.post(
+    "/account/workouts/sync",
+    response_model=WorkoutSessionResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_same_origin)],
+)
+async def sync_workout(
+    body: WorkoutSessionCreateRequest,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> WorkoutSessionResponse:
+    if not body.exercises and body.ended_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Añade al menos un ejercicio antes de guardar el entrenamiento.",
+        )
+
+    try:
+        session = await gateway.upsert_workout_session(
+            user.access_token,
+            str(user.id),
+            {
+                "id": body.id,
+                "name": body.name,
+                "started_at": body.started_at,
+                "ended_at": body.ended_at,
+                "notes": body.notes,
+                "exercises": [exercise.model_dump(mode="python") for exercise in body.exercises],
+            },
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    if session is None:
+        raise _supabase_unavailable()
+    return WorkoutSessionResponse.model_validate(session)
+
+
+@router.delete(
+    "/account/workouts/{session_id}",
+    dependencies=[Depends(require_same_origin)],
+)
+async def delete_workout(
+    session_id: str,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> dict[str, bool]:
+    try:
+        await gateway.delete_workout_session(
+            user.access_token,
+            str(user.id),
+            session_id,
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    return {"deleted": True}
 
 
 async def _revoke_session(

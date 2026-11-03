@@ -71,6 +71,55 @@ function createId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+function normalizeWorkoutApiSession(value: unknown): WorkoutSession | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const id = typeof value['id'] === 'string' ? value['id'] : null;
+  const name = typeof value['name'] === 'string' ? value['name'] : null;
+  const startedAt = typeof value['started_at'] === 'string' ? value['started_at'] : null;
+  const endedAt = value['ended_at'] === null || typeof value['ended_at'] === 'string' ? value['ended_at'] : null;
+  const notes = typeof value['notes'] === 'string' ? value['notes'] : '';
+  const exercises = Array.isArray(value['exercises']) ? value['exercises'] : [];
+
+  if (!id || !name || !startedAt) {
+    return null;
+  }
+
+  return {
+    id,
+    name,
+    startedAt,
+    endedAt: endedAt ?? null,
+    notes,
+    exercises: exercises.flatMap((exercise) => {
+      if (!isRecord(exercise) || typeof exercise['name'] !== 'string') {
+        return [];
+      }
+      const sets = Array.isArray(exercise['sets']) ? exercise['sets'] : [];
+      return [
+        {
+          id: typeof exercise['id'] === 'string' ? exercise['id'] : createId(),
+          name: exercise['name'],
+          sets: sets.flatMap((set) => {
+            if (!isRecord(set)) {
+              return [];
+            }
+            const reps = typeof set['reps'] === 'number' ? set['reps'] : null;
+            const weightKg = typeof set['weight_kg'] === 'number' ? set['weight_kg'] : null;
+            return [{
+              id: typeof set['id'] === 'string' ? set['id'] : createId(),
+              reps,
+              weightKg,
+            }];
+          }),
+        },
+      ];
+    }),
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class WorkoutStorageService {
   private readonly platformId = inject(PLATFORM_ID);
@@ -91,6 +140,7 @@ export class WorkoutStorageService {
     try {
       this.storage = globalThis.localStorage;
       this.load();
+      void this.loadRemoteWorkouts();
     } catch {
       this.storageError.set(
         'No se pudo acceder al almacenamiento local del navegador. Revisa la configuración de privacidad.',
@@ -114,6 +164,7 @@ export class WorkoutStorageService {
     };
 
     this.commit(workout, this.sessionsState());
+    void this.syncActiveWorkoutToAccount();
   }
 
   renameActiveWorkout(name: string): void {
@@ -122,6 +173,7 @@ export class WorkoutStorageService {
       return;
     }
     this.commit({ ...active, name }, this.sessionsState());
+    void this.syncActiveWorkoutToAccount();
   }
 
   updateNotes(notes: string): void {
@@ -130,6 +182,7 @@ export class WorkoutStorageService {
       return;
     }
     this.commit({ ...active, notes }, this.sessionsState());
+    void this.syncActiveWorkoutToAccount();
   }
 
   addExercise(name: string): void {
@@ -148,6 +201,7 @@ export class WorkoutStorageService {
       { ...active, exercises: [...active.exercises, exercise] },
       this.sessionsState(),
     );
+    void this.syncActiveWorkoutToAccount();
   }
 
   removeExercise(exerciseId: string): void {
@@ -162,6 +216,7 @@ export class WorkoutStorageService {
       },
       this.sessionsState(),
     );
+    void this.syncActiveWorkoutToAccount();
   }
 
   addSet(exerciseId: string): void {
@@ -189,6 +244,7 @@ export class WorkoutStorageService {
       };
     });
     this.commit({ ...active, exercises }, this.sessionsState());
+    void this.syncActiveWorkoutToAccount();
   }
 
   updateSet(
@@ -222,6 +278,7 @@ export class WorkoutStorageService {
       ),
     }));
     this.commit({ ...active, exercises }, this.sessionsState());
+    void this.syncActiveWorkoutToAccount();
   }
 
   finishWorkout(): void {
@@ -240,12 +297,16 @@ export class WorkoutStorageService {
 
     const finishedWorkout = { ...active, endedAt: new Date().toISOString() };
     this.commit(null, [finishedWorkout, ...this.sessionsState()]);
+    void this.saveWorkoutToAccount(finishedWorkout);
   }
 
   discardActiveWorkout(): void {
-    if (this.activeWorkoutState()) {
-      this.commit(null, this.sessionsState());
+    const active = this.activeWorkoutState();
+    if (!active) {
+      return;
     }
+    this.commit(null, this.sessionsState());
+    void this.deleteWorkoutFromAccount(active.id);
   }
 
   clearLocalData(): void {
@@ -292,6 +353,123 @@ export class WorkoutStorageService {
 
     this.activeWorkoutState.set(parsedData.activeWorkout);
     this.sessionsState.set(parsedData.sessions);
+  }
+
+  private async loadRemoteWorkouts(): Promise<void> {
+    if (typeof fetch !== 'function') {
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/v1/account/workouts', {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) {
+        return;
+      }
+      const payload: unknown = await response.json();
+      if (!Array.isArray(payload)) {
+        return;
+      }
+      const remoteSessions = payload
+        .map((entry) => normalizeWorkoutApiSession(entry))
+        .filter((entry): entry is WorkoutSession => entry !== null);
+      if (remoteSessions.length === 0) {
+        return;
+      }
+      const remoteActive = remoteSessions.find((session) => session.endedAt === null);
+      if (remoteActive && !this.activeWorkoutState()) {
+        this.activeWorkoutState.set(remoteActive);
+      }
+      const localSessions = this.sessionsState();
+      const mergedSessions = [
+        ...remoteSessions,
+        ...localSessions.filter(
+          (session) => !remoteSessions.some((remote) => remote.id === session.id),
+        ),
+      ];
+      this.sessionsState.set(mergedSessions);
+    } catch {
+      // El usuario puede seguir usando la demo local si la sesión no está disponible.
+    }
+  }
+
+  private async saveWorkoutToAccount(workout: WorkoutSession): Promise<void> {
+    if (typeof fetch !== 'function') {
+      return;
+    }
+
+    const payload = {
+      id: workout.id,
+      name: workout.name,
+      started_at: workout.startedAt,
+      ended_at: workout.endedAt,
+      notes: workout.notes,
+      exercises: workout.exercises.map((exercise) => ({
+        id: exercise.id,
+        name: exercise.name,
+        sets: exercise.sets.map((set) => ({
+          id: set.id,
+          reps: set.reps,
+          weight_kg: set.weightKg,
+        })),
+      })),
+    };
+
+    try {
+      const response = await fetch('/api/v1/account/workouts/sync', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        return;
+      }
+      const responseData: unknown = await response.json();
+      const normalized = normalizeWorkoutApiSession(responseData);
+      if (!normalized) {
+        return;
+      }
+      const nextSessions = this.sessionsState().map((session) =>
+        session.id === workout.id ? normalized : session,
+      );
+      this.sessionsState.set(
+        nextSessions.some((session) => session.id === normalized.id)
+          ? nextSessions
+          : [normalized, ...nextSessions],
+      );
+    } catch {
+      // Si la cuenta no está disponible, la demo local sigue funcionando y el usuario no pierde datos.
+    }
+  }
+
+  private async syncActiveWorkoutToAccount(): Promise<void> {
+    const active = this.activeWorkoutState();
+    if (!active) {
+      return;
+    }
+    await this.saveWorkoutToAccount(active);
+  }
+
+  private async deleteWorkoutFromAccount(workoutId: string): Promise<void> {
+    if (typeof fetch !== 'function') {
+      return;
+    }
+
+    try {
+      await fetch(`/api/v1/account/workouts/${encodeURIComponent(workoutId)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+    } catch {
+      // La sesión local ya se eliminó, y el usuario no debe perder flujo si la cuenta no responde.
+    }
   }
 
   private commit(
