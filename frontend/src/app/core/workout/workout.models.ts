@@ -10,6 +10,8 @@ export interface WorkoutExercise {
   sets: WorkoutSet[];
 }
 
+export type WorkoutSyncStatus = 'local' | 'pending' | 'synced' | 'conflict';
+
 export interface WorkoutSession {
   id: string;
   name: string;
@@ -17,6 +19,7 @@ export interface WorkoutSession {
   endedAt: string | null;
   notes: string;
   exercises: WorkoutExercise[];
+  syncStatus?: WorkoutSyncStatus;
 }
 
 export interface StoredWorkoutData {

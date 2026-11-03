@@ -81,7 +81,10 @@
       <div class="breadcrumb"><span>FitSync</span><span class="breadcrumb-separator">/</span>
         <strong>{{ activeWorkout() ? 'Entrenamiento en curso' : view() === 'history' ? 'Historial' : 'Resumen' }}</strong>
       </div>
-      <span class="local-badge"><span class="status-dot"></span> Demo local · guardado en este dispositivo</span>
+      <span class="local-badge" [class.synced]="activeWorkout()?.syncStatus === 'synced'" [class.pending]="activeWorkout()?.syncStatus === 'pending'">
+        <span class="status-dot"></span>
+        {{ activeWorkout() ? sessionSyncLabel(activeWorkout()!) : 'Demo local · respaldo local' }}
+      </span>
     </header>
 
     @if (storageError()) {
@@ -275,6 +278,9 @@
                 <div class="history-main">
                   <div class="history-title-row">
                     <h2>{{ session.name }}</h2>
+                    <span class="sync-badge" [class.synced]="(session.syncStatus ?? 'local') === 'synced'" [class.pending]="(session.syncStatus ?? 'local') === 'pending'" [class.conflict]="(session.syncStatus ?? 'local') === 'conflict'">
+                      {{ sessionSyncLabel(session) }}
+                    </span>
                     <span class="completed-tag"><span>✓</span> Completado</span>
                   </div>
                   <p class="history-subtitle">{{ session.startedAt | date:'EEEE, d MMMM':'':'es' }}</p>

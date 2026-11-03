@@ -93,6 +93,7 @@ function normalizeWorkoutApiSession(value: unknown): WorkoutSession | null {
     startedAt,
     endedAt: endedAt ?? null,
     notes,
+    syncStatus: 'synced',
     exercises: exercises.flatMap((exercise) => {
       if (!isRecord(exercise) || typeof exercise['name'] !== 'string') {
         return [];
@@ -118,6 +119,13 @@ function normalizeWorkoutApiSession(value: unknown): WorkoutSession | null {
       ];
     }),
   };
+}
+
+function withSyncStatus(session: WorkoutSession | null, syncStatus: WorkoutSession['syncStatus']): WorkoutSession | null {
+  if (!session) {
+    return session;
+  }
+  return { ...session, syncStatus };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -161,6 +169,7 @@ export class WorkoutStorageService {
       endedAt: null,
       notes: '',
       exercises: [],
+      syncStatus: 'pending',
     };
 
     this.commit(workout, this.sessionsState());
@@ -295,7 +304,7 @@ export class WorkoutStorageService {
       return;
     }
 
-    const finishedWorkout = { ...active, endedAt: new Date().toISOString() };
+    const finishedWorkout = { ...active, endedAt: new Date().toISOString(), syncStatus: 'pending' as const };
     this.commit(null, [finishedWorkout, ...this.sessionsState()]);
     void this.saveWorkoutToAccount(finishedWorkout);
   }
@@ -375,7 +384,8 @@ export class WorkoutStorageService {
       }
       const remoteSessions = payload
         .map((entry) => normalizeWorkoutApiSession(entry))
-        .filter((entry): entry is WorkoutSession => entry !== null);
+        .filter((entry): entry is WorkoutSession => entry !== null)
+        .map((entry) => ({ ...entry, syncStatus: 'synced' as const }));
       if (remoteSessions.length === 0) {
         return;
       }
@@ -383,7 +393,11 @@ export class WorkoutStorageService {
       if (remoteActive && !this.activeWorkoutState()) {
         this.activeWorkoutState.set(remoteActive);
       }
-      const localSessions = this.sessionsState();
+      const localSessions = this.sessionsState().map((session) =>
+        remoteSessions.some((remote) => remote.id === session.id)
+          ? { ...session, syncStatus: 'conflict' as const }
+          : { ...session, syncStatus: 'local' as const },
+      );
       const mergedSessions = [
         ...remoteSessions,
         ...localSessions.filter(
@@ -436,13 +450,14 @@ export class WorkoutStorageService {
       if (!normalized) {
         return;
       }
+      const syncedSession = { ...normalized, syncStatus: 'synced' as const };
       const nextSessions = this.sessionsState().map((session) =>
-        session.id === workout.id ? normalized : session,
+        session.id === workout.id ? syncedSession : session,
       );
       this.sessionsState.set(
-        nextSessions.some((session) => session.id === normalized.id)
+        nextSessions.some((session) => session.id === syncedSession.id)
           ? nextSessions
-          : [normalized, ...nextSessions],
+          : [syncedSession, ...nextSessions],
       );
     } catch {
       // Si la cuenta no está disponible, la demo local sigue funcionando y el usuario no pierde datos.
@@ -481,16 +496,22 @@ export class WorkoutStorageService {
       return;
     }
 
+    const normalizedActiveWorkout = activeWorkout ? withSyncStatus(activeWorkout, activeWorkout.syncStatus ?? 'pending') : null;
+    const normalizedSessions = sessions.map((session) => ({
+      ...session,
+      syncStatus: session.syncStatus ?? 'local',
+    }));
+
     const data: StoredWorkoutData = {
       version: 1,
-      activeWorkout,
-      sessions,
+      activeWorkout: normalizedActiveWorkout,
+      sessions: normalizedSessions,
     };
 
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(data));
-      this.activeWorkoutState.set(activeWorkout);
-      this.sessionsState.set(sessions);
+      this.activeWorkoutState.set(normalizedActiveWorkout);
+      this.sessionsState.set(normalizedSessions);
       this.storageError.set(null);
       this.validationError.set(null);
     } catch {

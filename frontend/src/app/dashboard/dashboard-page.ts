@@ -132,6 +132,19 @@ export class DashboardPage {
     }
   }
 
+  sessionSyncLabel(session: WorkoutSession): string {
+    switch (session.syncStatus ?? 'local') {
+      case 'synced':
+        return 'Sincronizado';
+      case 'pending':
+        return 'Guardando…';
+      case 'conflict':
+        return 'Revisar';
+      default:
+        return 'Solo local';
+    }
+  }
+
   totalWorkoutSets(session: WorkoutSession): number {
     return session.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
   }

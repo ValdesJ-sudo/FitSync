@@ -222,9 +222,53 @@
   padding: 7px 10px;
 }
 
+.local-badge.synced {
+  background: #edf8ef;
+  border-color: #ccf0d0;
+  color: #2e6c46;
+}
+
+.local-badge.pending {
+  background: #fff7dc;
+  border-color: #f1df99;
+  color: #7a5a13;
+}
+
 .local-badge .status-dot {
   height: 6px;
   width: 6px;
+}
+
+.sync-badge {
+  align-items: center;
+  background: #eef1ef;
+  border: 1px solid #dfe5e1;
+  border-radius: 999px;
+  color: #52605b;
+  display: inline-flex;
+  font-size: 10px;
+  font-weight: 700;
+  gap: 6px;
+  margin-left: 8px;
+  padding: 5px 9px;
+}
+
+.sync-badge.synced {
+  background: #edf8ef;
+  border-color: #ccf0d0;
+  color: #2e6c46;
+}
+
+.sync-badge.pending {
+  background: #fff7dc;
+  border-color: #f1df99;
+  color: #7a5a13;
+}
+
+.sync-badge.conflict {
+  background: #fdeae8;
+  border-color: #f4c2bb;
+  color: #9d3f3a;
 }
 
 .page-wrap {
