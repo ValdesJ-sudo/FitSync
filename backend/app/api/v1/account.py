@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
@@ -319,7 +320,7 @@ async def create_workout(
         raise _supabase_unavailable() from error
     if session is None:
         raise _supabase_unavailable()
-    return WorkoutSessionResponse.model_validate(session)
+    return _workout_response(session, body)
 
 
 @router.post(
@@ -333,12 +334,6 @@ async def sync_workout(
     user: CurrentUser,
     gateway: SupabaseDependency,
 ) -> WorkoutSessionResponse:
-    if not body.exercises and body.ended_at is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Añade al menos un ejercicio antes de guardar el entrenamiento.",
-        )
-
     try:
         session = await gateway.upsert_workout_session(
             user.access_token,
@@ -356,7 +351,7 @@ async def sync_workout(
         raise _supabase_unavailable() from error
     if session is None:
         raise _supabase_unavailable()
-    return WorkoutSessionResponse.model_validate(session)
+    return _workout_response(session, body)
 
 
 @router.delete(
@@ -409,6 +404,36 @@ async def _revoke_session(
         except SupabaseRequestError as error:
             if error.status_code not in (400, 401):
                 raise
+
+
+def _workout_response(
+    session: Mapping[str, Any],
+    body: WorkoutSessionCreateRequest,
+) -> WorkoutSessionResponse:
+    return WorkoutSessionResponse.model_validate(
+        {
+            **session,
+            "name": body.name,
+            "started_at": body.started_at,
+            "ended_at": body.ended_at,
+            "notes": body.notes,
+            "exercises": [
+                {
+                    "id": exercise.id or uuid4(),
+                    "name": exercise.name,
+                    "sets": [
+                        {
+                            "id": set_item.id or uuid4(),
+                            "reps": set_item.reps,
+                            "weight_kg": set_item.weight_kg,
+                        }
+                        for set_item in exercise.sets
+                    ],
+                }
+                for exercise in body.exercises
+            ],
+        }
+    )
 
 
 def _has_session(auth_result: Mapping[str, Any]) -> bool:

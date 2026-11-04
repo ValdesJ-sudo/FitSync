@@ -7,6 +7,7 @@ import { ThemeService } from '../core/theme/theme.service';
 import { WorkoutSession, WorkoutSet } from '../core/workout/workout.models';
 
 type AppView = 'home' | 'history';
+type HistoryFilter = 'all' | 'account' | 'device';
 
 const EXERCISES = [
   'Press de banca',
@@ -34,6 +35,7 @@ export class DashboardPage {
   readonly today = new Date();
   readonly mobileMenuOpen = signal(false);
   readonly view = signal<AppView>('home');
+  readonly historyFilter = signal<HistoryFilter>('all');
   readonly showExercisePicker = signal(false);
   readonly exerciseSearch = signal('');
   readonly customExerciseName = signal('');
@@ -41,8 +43,33 @@ export class DashboardPage {
   readonly selectedExerciseNames = signal<string[]>(EXERCISES);
   readonly activeWorkout = this.workoutStore.activeWorkout;
   readonly sessions = this.workoutStore.sessions;
+  readonly accountSessions = this.workoutStore.accountSessions;
+  readonly conflicts = this.workoutStore.conflicts;
   readonly storageError = this.workoutStore.storageError;
   readonly validationError = this.workoutStore.validationError;
+  readonly syncMessage = this.workoutStore.syncMessage;
+  readonly historyLoading = this.workoutStore.historyLoading;
+  readonly activeConflict = computed(() => {
+    const activeId = this.activeWorkout()?.id;
+    return this.conflicts().find((conflict) => conflict.local.id === activeId) ?? null;
+  });
+  readonly accountHistoryCount = computed(
+    () => this.accountSessions().filter((session) => session.endedAt !== null).length,
+  );
+  readonly localHistoryCount = computed(
+    () => this.sessions().filter((session) => session.syncStatus !== 'synced').length,
+  );
+
+  readonly visibleSessions = computed(() => {
+    const filter = this.historyFilter();
+    if (filter === 'account') {
+      return this.accountSessions().filter((session) => session.endedAt !== null);
+    }
+    if (filter === 'device') {
+      return this.sessions().filter((session) => session.syncStatus !== 'synced');
+    }
+    return this.sessions();
+  });
 
   readonly filteredExercises = computed(() => {
     const search = this.exerciseSearch().trim().toLocaleLowerCase('es');
@@ -143,6 +170,17 @@ export class DashboardPage {
       default:
         return 'Solo local';
     }
+  }
+
+  resolveWorkoutConflict(
+    sessionId: string,
+    keep: 'account' | 'local',
+  ): void {
+    void this.workoutStore.resolveConflict(sessionId, keep);
+  }
+
+  syncWorkoutToAccount(session: WorkoutSession): void {
+    void this.workoutStore.syncSessionToAccount(session);
   }
 
   totalWorkoutSets(session: WorkoutSession): number {

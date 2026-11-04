@@ -1,7 +1,11 @@
 import { isPlatformBrowser } from '@angular/common';
-import { inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { DestroyRef, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ApiClientAdapter } from '../api/api-client.adapter';
 import {
   StoredWorkoutData,
+  WorkoutConflict,
   WorkoutExercise,
   WorkoutSession,
   WorkoutSet,
@@ -68,7 +72,13 @@ function isStoredWorkoutData(value: unknown): value is StoredWorkoutData {
 }
 
 function createId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
 }
 
 function normalizeWorkoutApiSession(value: unknown): WorkoutSession | null {
@@ -128,19 +138,60 @@ function withSyncStatus(session: WorkoutSession | null, syncStatus: WorkoutSessi
   return { ...session, syncStatus };
 }
 
+function sameWorkoutContent(left: WorkoutSession, right: WorkoutSession): boolean {
+  const sameDate = (first: string | null, second: string | null): boolean =>
+    first === null || second === null
+      ? first === second
+      : Date.parse(first) === Date.parse(second);
+
+  return (
+    left.name === right.name &&
+    left.notes === right.notes &&
+    sameDate(left.startedAt, right.startedAt) &&
+    sameDate(left.endedAt, right.endedAt) &&
+    left.exercises.length === right.exercises.length &&
+    left.exercises.every((exercise, index) => {
+      const other = right.exercises[index];
+      return (
+        exercise.name === other?.name &&
+        exercise.sets.length === other.sets.length &&
+        exercise.sets.every((set, setIndex) => {
+          const otherSet = other.sets[setIndex];
+          return set.reps === otherSet?.reps && set.weightKg === otherSet.weightKg;
+        })
+      );
+    })
+  );
+}
+
 @Injectable({ providedIn: 'root' })
 export class WorkoutStorageService {
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly api = inject(ApiClientAdapter);
   private readonly activeWorkoutState = signal<WorkoutSession | null>(null);
   private readonly sessionsState = signal<WorkoutSession[]>([]);
+  private readonly accountSessionsState = signal<WorkoutSession[]>([]);
+  private readonly conflictsState = signal<WorkoutConflict[]>([]);
   private storage: Storage | null = null;
+  private syncTimer: ReturnType<typeof setTimeout> | null = null;
+  private syncQueue: Promise<void> = Promise.resolve();
 
   readonly activeWorkout = this.activeWorkoutState.asReadonly();
   readonly sessions = this.sessionsState.asReadonly();
+  readonly accountSessions = this.accountSessionsState.asReadonly();
+  readonly conflicts = this.conflictsState.asReadonly();
   readonly storageError = signal<string | null>(null);
   readonly validationError = signal<string | null>(null);
+  readonly syncMessage = signal<string | null>(null);
+  readonly historyLoading = signal(true);
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.syncTimer !== null) {
+        clearTimeout(this.syncTimer);
+      }
+    });
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
@@ -318,11 +369,52 @@ export class WorkoutStorageService {
     void this.deleteWorkoutFromAccount(active.id);
   }
 
+  async syncSessionToAccount(session: WorkoutSession): Promise<void> {
+    if (session.syncStatus === 'conflict') {
+      this.syncMessage.set('Resuelve primero el conflicto antes de sincronizar esta sesión.');
+      return;
+    }
+    await this.saveWorkoutToAccount(session);
+  }
+
+  async resolveConflict(sessionId: string, keep: 'account' | 'local'): Promise<void> {
+    const conflict = this.conflictsState().find((item) => item.local.id === sessionId);
+    if (!conflict) {
+      return;
+    }
+
+    if (keep === 'local') {
+      await this.saveWorkoutToAccount(conflict.local);
+      if (this.conflictsState().some((item) => item.local.id === sessionId)) {
+        return;
+      }
+      this.syncMessage.set('Se conservó la versión de este dispositivo y se sincronizó con la cuenta.');
+      return;
+    }
+
+    const accountSession = { ...conflict.account, syncStatus: 'synced' as const };
+    if (this.activeWorkoutState()?.id === sessionId) {
+      this.activeWorkoutState.set(accountSession.endedAt === null ? accountSession : null);
+    }
+    this.sessionsState.update((sessions) => {
+      const completed = sessions.filter((session) => session.id !== sessionId);
+      return accountSession.endedAt === null ? completed : [accountSession, ...completed];
+    });
+    this.removeConflict(sessionId);
+    this.persistCurrentState();
+    this.syncMessage.set('Se conservó la versión guardada en la cuenta.');
+  }
+
+  dismissSyncMessage(): void {
+    this.syncMessage.set(null);
+  }
+
   clearLocalData(): void {
     try {
       this.storage?.removeItem(STORAGE_KEY);
       this.activeWorkoutState.set(null);
       this.sessionsState.set([]);
+      this.conflictsState.set([]);
       this.storageError.set(null);
       this.validationError.set(null);
     } catch {
@@ -365,56 +457,83 @@ export class WorkoutStorageService {
   }
 
   private async loadRemoteWorkouts(): Promise<void> {
-    if (typeof fetch !== 'function') {
-      return;
-    }
-
     try {
-      const response = await fetch('/api/v1/account/workouts', {
-        method: 'GET',
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok) {
-        return;
-      }
-      const payload: unknown = await response.json();
+      const payload = await firstValueFrom(this.api.get<unknown>('/account/workouts'));
       if (!Array.isArray(payload)) {
+        this.syncMessage.set('El historial de la cuenta devolvió un formato inesperado.');
         return;
       }
       const remoteSessions = payload
         .map((entry) => normalizeWorkoutApiSession(entry))
         .filter((entry): entry is WorkoutSession => entry !== null)
         .map((entry) => ({ ...entry, syncStatus: 'synced' as const }));
-      if (remoteSessions.length === 0) {
-        return;
-      }
+      this.accountSessionsState.set(remoteSessions);
       const remoteActive = remoteSessions.find((session) => session.endedAt === null);
-      if (remoteActive && !this.activeWorkoutState()) {
+      const currentLocalActive = this.activeWorkoutState();
+      const conflicts: WorkoutConflict[] = [];
+
+      if (remoteActive && currentLocalActive?.id === remoteActive.id) {
+        if (sameWorkoutContent(currentLocalActive, remoteActive)) {
+          this.activeWorkoutState.set(remoteActive);
+        } else {
+          conflicts.push({ local: currentLocalActive, account: remoteActive });
+          this.activeWorkoutState.set({ ...currentLocalActive, syncStatus: 'conflict' });
+        }
+      } else if (remoteActive && !currentLocalActive) {
         this.activeWorkoutState.set(remoteActive);
+      } else if (currentLocalActive) {
+        this.activeWorkoutState.set({ ...currentLocalActive, syncStatus: 'local' });
       }
-      const localSessions = this.sessionsState().map((session) =>
-        remoteSessions.some((remote) => remote.id === session.id)
-          ? { ...session, syncStatus: 'conflict' as const }
-          : { ...session, syncStatus: 'local' as const },
+
+      const remoteCompleted: WorkoutSession[] = remoteSessions.filter(
+        (session) => session.endedAt !== null,
       );
-      const mergedSessions = [
-        ...remoteSessions,
-        ...localSessions.filter(
-          (session) => !remoteSessions.some((remote) => remote.id === session.id),
-        ),
-      ];
+      const localCompleted = this.sessionsState();
+      const mergedSessions = [...remoteCompleted];
+      for (const localSession of localCompleted) {
+        const accountSession = remoteCompleted.find((session) => session.id === localSession.id);
+        if (!accountSession) {
+          mergedSessions.push({ ...localSession, syncStatus: 'local' });
+        } else if (sameWorkoutContent(localSession, accountSession)) {
+          continue;
+        } else {
+          conflicts.push({ local: localSession, account: accountSession });
+          mergedSessions.splice(
+            mergedSessions.findIndex((session) => session.id === accountSession.id),
+            1,
+            { ...localSession, syncStatus: 'conflict' },
+          );
+        }
+      }
       this.sessionsState.set(mergedSessions);
-    } catch {
-      // El usuario puede seguir usando la demo local si la sesión no está disponible.
+      this.conflictsState.set(conflicts);
+      this.persistCurrentState();
+      if (conflicts.length > 0) {
+        this.syncMessage.set(`${conflicts.length} sesión(es) tienen cambios distintos en la cuenta y en este dispositivo.`);
+      }
+    } catch (error) {
+      this.syncMessage.set(
+        error instanceof HttpErrorResponse && error.status === 401
+          ? 'Inicia sesión para cargar el historial de tu cuenta. Tus sesiones locales siguen disponibles.'
+          : 'No se pudo conectar con la cuenta. Se mantienen los datos guardados en este dispositivo.',
+      );
+    } finally {
+      this.historyLoading.set(false);
     }
   }
 
   private async saveWorkoutToAccount(workout: WorkoutSession): Promise<void> {
-    if (typeof fetch !== 'function') {
-      return;
-    }
+    this.setWorkoutStatus(workout.id, 'pending');
+    this.syncMessage.set('Sincronizando entrenamiento con tu cuenta…');
+    const queuedSave = this.syncQueue.then(() => this.persistWorkoutToAccount(workout));
+    this.syncQueue = queuedSave.then(
+      () => undefined,
+      () => undefined,
+    );
+    await queuedSave;
+  }
 
+  private async persistWorkoutToAccount(workout: WorkoutSession): Promise<void> {
     const payload = {
       id: workout.id,
       name: workout.name,
@@ -433,34 +552,47 @@ export class WorkoutStorageService {
     };
 
     try {
-      const response = await fetch('/api/v1/account/workouts/sync', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) {
-        return;
-      }
-      const responseData: unknown = await response.json();
+      const responseData = await firstValueFrom(
+        this.api.post<unknown>('/account/workouts/sync', payload),
+      );
       const normalized = normalizeWorkoutApiSession(responseData);
       if (!normalized) {
+        this.setWorkoutStatus(
+          workout.id,
+          this.hasConflict(workout.id) ? 'conflict' : 'local',
+        );
+        this.syncMessage.set('La respuesta de sincronización no se pudo validar. La sesión local se conservó.');
         return;
       }
       const syncedSession = { ...normalized, syncStatus: 'synced' as const };
-      const nextSessions = this.sessionsState().map((session) =>
-        session.id === workout.id ? syncedSession : session,
+      this.accountSessionsState.update((sessions) => [
+        syncedSession,
+        ...sessions.filter((session) => session.id !== syncedSession.id),
+      ]);
+      if (syncedSession.endedAt === null) {
+        const currentActive = this.activeWorkoutState();
+        if (currentActive?.id === syncedSession.id && sameWorkoutContent(currentActive, workout)) {
+          this.activeWorkoutState.set(syncedSession);
+        }
+      } else {
+        this.sessionsState.update((sessions) => [
+          syncedSession,
+          ...sessions.filter((session) => session.id !== syncedSession.id),
+        ]);
+      }
+      this.removeConflict(syncedSession.id);
+      this.persistCurrentState();
+      this.syncMessage.set('Entrenamiento sincronizado con tu cuenta.');
+    } catch (error) {
+      this.setWorkoutStatus(
+        workout.id,
+        this.hasConflict(workout.id) ? 'conflict' : 'local',
       );
-      this.sessionsState.set(
-        nextSessions.some((session) => session.id === syncedSession.id)
-          ? nextSessions
-          : [syncedSession, ...nextSessions],
+      this.syncMessage.set(
+        error instanceof HttpErrorResponse && error.status === 401
+          ? 'Inicia sesión para sincronizar. La sesión sigue guardada en este dispositivo.'
+          : 'No se pudo conectar con la cuenta. La sesión local se conservó; puedes reintentar desde el historial.',
       );
-    } catch {
-      // Si la cuenta no está disponible, la demo local sigue funcionando y el usuario no pierde datos.
     }
   }
 
@@ -469,22 +601,59 @@ export class WorkoutStorageService {
     if (!active) {
       return;
     }
-    await this.saveWorkoutToAccount(active);
+    this.activeWorkoutState.set({ ...active, syncStatus: 'pending' });
+    this.persistCurrentState();
+    if (this.syncTimer !== null) {
+      clearTimeout(this.syncTimer);
+    }
+    this.syncMessage.set('Cambios guardados en este dispositivo; sincronizando…');
+    this.syncTimer = setTimeout(() => {
+      const latestActive = this.activeWorkoutState();
+      if (latestActive) {
+        void this.saveWorkoutToAccount(latestActive);
+      }
+    }, 500);
   }
 
   private async deleteWorkoutFromAccount(workoutId: string): Promise<void> {
-    if (typeof fetch !== 'function') {
-      return;
-    }
-
     try {
-      await fetch(`/api/v1/account/workouts/${encodeURIComponent(workoutId)}`, {
-        method: 'DELETE',
-        credentials: 'same-origin',
-      });
+      await firstValueFrom(
+        this.api.delete(`/account/workouts/${encodeURIComponent(workoutId)}`),
+      );
     } catch {
-      // La sesión local ya se eliminó, y el usuario no debe perder flujo si la cuenta no responde.
+      this.syncMessage.set('No se pudo eliminar la sesión de la cuenta. Revisa tu conexión.');
     }
+  }
+
+  private setWorkoutStatus(
+    workoutId: string,
+    status: NonNullable<WorkoutSession['syncStatus']>,
+  ): void {
+    const active = this.activeWorkoutState();
+    if (active?.id === workoutId) {
+      this.activeWorkoutState.set({ ...active, syncStatus: status });
+    }
+    this.sessionsState.update((sessions) =>
+      sessions.map((session) =>
+        session.id === workoutId ? { ...session, syncStatus: status } : session,
+      ),
+    );
+    this.persistCurrentState();
+  }
+
+  private removeConflict(sessionId: string): void {
+    this.conflictsState.update((conflicts) =>
+      conflicts.filter((conflict) => conflict.local.id !== sessionId),
+    );
+  }
+
+  private hasConflict(sessionId: string): boolean {
+    return this.conflictsState().some((conflict) => conflict.local.id === sessionId);
+  }
+
+  private persistCurrentState(): void {
+    const active = this.activeWorkoutState();
+    this.commit(active, this.sessionsState());
   }
 
   private commit(
@@ -496,7 +665,9 @@ export class WorkoutStorageService {
       return;
     }
 
-    const normalizedActiveWorkout = activeWorkout ? withSyncStatus(activeWorkout, activeWorkout.syncStatus ?? 'pending') : null;
+    const normalizedActiveWorkout = activeWorkout
+      ? withSyncStatus(activeWorkout, activeWorkout.syncStatus ?? 'pending')
+      : null;
     const normalizedSessions = sessions.map((session) => ({
       ...session,
       syncStatus: session.syncStatus ?? 'local',

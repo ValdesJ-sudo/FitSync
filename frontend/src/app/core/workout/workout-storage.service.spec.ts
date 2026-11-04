@@ -1,13 +1,40 @@
 import { TestBed } from '@angular/core/testing';
+import { afterEach, vi } from 'vitest';
+import { of } from 'rxjs';
+import { ApiClientAdapter } from '../api/api-client.adapter';
 import { WorkoutStorageService } from './workout-storage.service';
 
 describe('WorkoutStorageService', () => {
   let service: WorkoutStorageService;
 
+  function configureService(
+    accountWorkouts: unknown[] = [],
+    saveResponse: unknown = null,
+  ): void {
+    TestBed.configureTestingModule({
+      providers: [
+        WorkoutStorageService,
+        {
+          provide: ApiClientAdapter,
+          useValue: {
+            get: vi.fn(() => of(accountWorkouts)),
+            post: vi.fn(() => of(saveResponse)),
+            delete: vi.fn(() => of({ deleted: true })),
+          },
+        },
+      ],
+    });
+    service = TestBed.inject(WorkoutStorageService);
+  }
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [WorkoutStorageService] });
-    service = TestBed.inject(WorkoutStorageService);
+    configureService();
   });
 
   it('persists an active workout, its sets, and the completed session', () => {
@@ -36,16 +63,15 @@ describe('WorkoutStorageService', () => {
     expect(service.storageError()).toBeNull();
 
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [WorkoutStorageService] });
-    const reloadedService = TestBed.inject(WorkoutStorageService);
+    configureService();
+    const reloadedService = service;
     expect(reloadedService.sessions()).toEqual(service.sessions());
   });
 
   it('reports malformed saved data and allows the user to clear it', () => {
     localStorage.setItem('fitsync.workouts.v1', '{invalid');
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [WorkoutStorageService] });
-    service = TestBed.inject(WorkoutStorageService);
+    configureService();
 
     expect(service.storageError()).toContain('no se pudieron leer');
 
@@ -65,10 +91,86 @@ describe('WorkoutStorageService', () => {
 
     service.updateSet(activeExercise.id, activeExercise.sets[0].id, 'reps', 8);
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [WorkoutStorageService] });
-    const restoredService = TestBed.inject(WorkoutStorageService);
+    configureService();
+    const restoredService = service;
 
     expect(restoredService.activeWorkout()?.name).toBe('Día de espalda');
     expect(restoredService.activeWorkout()?.exercises[0].sets[0].reps).toBe(8);
+  });
+
+  it('keeps both versions and exposes an explicit conflict when local and account sessions differ', async () => {
+    const sessionId = 'c4b03e76-7939-4bf8-a338-6411b6a44c34';
+    const localSession = {
+      id: sessionId,
+      name: 'Sesión local',
+      startedAt: '2026-11-03T09:00:00.000Z',
+      endedAt: '2026-11-03T10:00:00.000Z',
+      notes: 'Nota local',
+      exercises: [],
+    };
+    localStorage.setItem(
+      'fitsync.workouts.v1',
+      JSON.stringify({ version: 1, activeWorkout: null, sessions: [localSession] }),
+    );
+    TestBed.resetTestingModule();
+    configureService([
+          {
+            id: sessionId,
+            name: 'Sesión de cuenta',
+            started_at: '2026-11-03T09:00:00.000Z',
+            ended_at: '2026-11-03T10:00:00.000Z',
+            notes: 'Nota de cuenta',
+            exercises: [],
+          },
+        ]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(service.historyLoading()).toBe(false);
+    expect(service.conflicts()).toHaveLength(1);
+    expect(service.sessions()[0]).toMatchObject({
+      id: sessionId,
+      name: 'Sesión local',
+      syncStatus: 'conflict',
+    });
+
+    await service.resolveConflict(sessionId, 'account');
+
+    expect(service.conflicts()).toHaveLength(0);
+    expect(service.sessions()[0]).toMatchObject({
+      id: sessionId,
+      name: 'Sesión de cuenta',
+      syncStatus: 'synced',
+    });
+  });
+
+  it('reports a successful manual sync and updates the account history', async () => {
+    const sessionId = 'c4b03e76-7939-4bf8-a338-6411b6a44c34';
+    const localSession = {
+      id: sessionId,
+      name: 'Sesión local',
+      startedAt: '2026-11-03T09:00:00.000Z',
+      endedAt: '2026-11-03T10:00:00.000Z',
+      notes: '',
+      exercises: [],
+    };
+    localStorage.setItem(
+      'fitsync.workouts.v1',
+      JSON.stringify({ version: 1, activeWorkout: null, sessions: [localSession] }),
+    );
+    TestBed.resetTestingModule();
+    configureService([], {
+      id: sessionId,
+      name: 'Sesión local',
+      started_at: localSession.startedAt,
+      ended_at: localSession.endedAt,
+      notes: '',
+      exercises: [],
+    });
+
+    await service.syncSessionToAccount(service.sessions()[0]);
+
+    expect(service.sessions()[0].syncStatus).toBe('synced');
+    expect(service.accountSessions()[0].id).toBe(sessionId);
+    expect(service.syncMessage()).toContain('sincronizado con tu cuenta');
   });
 });

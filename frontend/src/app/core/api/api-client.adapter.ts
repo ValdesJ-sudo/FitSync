@@ -24,4 +24,10 @@ export class ApiClientAdapter {
       withCredentials: true,
     });
   }
+
+  delete<T>(path: string): Observable<T> {
+    return this.http.delete<T>(`${this.baseUrl}${path}`, {
+      withCredentials: true,
+    });
+  }
 }

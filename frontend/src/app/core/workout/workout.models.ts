@@ -12,6 +12,11 @@ export interface WorkoutExercise {
 
 export type WorkoutSyncStatus = 'local' | 'pending' | 'synced' | 'conflict';
 
+export interface WorkoutConflict {
+  local: WorkoutSession;
+  account: WorkoutSession;
+}
+
 export interface WorkoutSession {
   id: string;
   name: string;

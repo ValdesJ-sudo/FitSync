@@ -4,10 +4,10 @@ FitSync es una aplicación web para registrar entrenamientos y seguir el progres
 
 ## Estado actual
 
-- La portada y la demo de entrenamientos usan Angular standalone. La demo (`/app`) guarda sus sesiones en `localStorage` como respaldo y, cuando hay sesión autenticada, también puede persistir el entrenamiento finalizado en la cuenta del usuario.
+- La portada y la experiencia de entrenamientos usan Angular standalone. `/app` conserva `localStorage` como respaldo, carga el historial de la cuenta y sincroniza sesiones activas y finalizadas cuando hay una sesión autenticada.
 - La primera etapa de cuenta está implementada: registro e inicio de sesión, perfil, unidades métricas/imperiales, objetivo y registros de peso, y gimnasio opcional como dato privado del perfil.
 - El navegador llama a FastAPI mediante `/api/v1` y usa cookies de sesión `HttpOnly`; FastAPI valida la sesión con Supabase Auth y reenvía el token del usuario a PostgREST para que se apliquen las políticas RLS.
-- Los entrenamientos finalizados ya pueden guardarse en la cuenta del usuario mediante `/api/v1/account/workouts`; la persistencia local sigue como respaldo para usuarios sin sesión o con conexión temporal. Rutinas remotas y nutrición quedan para etapas posteriores.
+- El historial distingue sesiones de la cuenta y del dispositivo, informa del estado de sincronización y permite resolver conflictos conservando explícitamente la versión de la cuenta o la local. La persistencia local sigue como respaldo para usuarios sin sesión o con conexión temporal. Rutinas remotas y nutrición quedan para etapas posteriores.
 
 ## Requisitos
 

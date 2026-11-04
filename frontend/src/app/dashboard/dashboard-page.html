@@ -66,7 +66,7 @@
         <span class="privacy-icon">◈</span>
         <div>
           <strong>Tus datos, tuyos</strong>
-          <p>La demo guarda tus entrenamientos solo en este dispositivo.</p>
+          <p>Tu historial personal se sincroniza con tu cuenta cuando inicias sesión.</p>
         </div>
       </div>
       <a class="profile-chip" routerLink="/profile">
@@ -83,7 +83,7 @@
       </div>
       <span class="local-badge" [class.synced]="activeWorkout()?.syncStatus === 'synced'" [class.pending]="activeWorkout()?.syncStatus === 'pending'">
         <span class="status-dot"></span>
-        {{ activeWorkout() ? sessionSyncLabel(activeWorkout()!) : 'Demo local · respaldo local' }}
+        {{ activeWorkout() ? sessionSyncLabel(activeWorkout()!) : 'Historial personal' }}
       </span>
     </header>
 
@@ -96,6 +96,27 @@
         @if (storageError()?.includes('datos guardados')) {
           <button class="button button-quiet" (click)="workoutStore.clearLocalData()">Borrar datos locales</button>
         }
+      </div>
+    }
+
+    @if (syncMessage()) {
+      <div class="sync-alert" role="status">
+        <span>{{ syncMessage() }}</span>
+        @if (syncMessage()?.startsWith('Inicia sesión')) {
+          <a routerLink="/login">Iniciar sesión</a>
+        }
+        <button type="button" aria-label="Cerrar aviso" (click)="workoutStore.dismissSyncMessage()">×</button>
+      </div>
+    }
+
+    @if (activeConflict(); as conflict) {
+      <div class="active-conflict-alert" role="alert">
+        <div>
+          <strong>Esta sesión tiene cambios diferentes en la cuenta y en este dispositivo.</strong>
+          <p>Selecciona una versión para continuar sincronizando.</p>
+        </div>
+        <button class="button button-outline" type="button" (click)="resolveWorkoutConflict(conflict.local.id, 'account')">Usar cuenta</button>
+        <button class="button button-dark" type="button" (click)="resolveWorkoutConflict(conflict.local.id, 'local')">Usar dispositivo</button>
       </div>
     }
 
@@ -157,9 +178,18 @@
                 [ngModel]="activeWorkout()!.name"
                 (ngModelChange)="updateWorkoutName($event)"
               />
-              <p class="page-description">Tu sesión se guarda automáticamente en este dispositivo.</p>
+              <p class="page-description">
+                {{ activeWorkout()!.syncStatus === 'synced'
+                  ? 'Sesión guardada en tu cuenta y en este dispositivo.'
+                  : 'Los cambios se guardan en este dispositivo y se sincronizan cuando hay conexión.' }}
+              </p>
             </div>
-            <button class="button button-danger-quiet" (click)="discardWorkout()">Descartar sesión</button>
+            <div class="workout-heading-actions">
+              @if (activeWorkout()!.syncStatus === 'local' || activeWorkout()!.syncStatus === 'pending') {
+                <button class="button button-outline" type="button" (click)="syncWorkoutToAccount(activeWorkout()!)">Reintentar sincronización</button>
+              }
+              <button class="button button-danger-quiet" (click)="discardWorkout()">Descartar sesión</button>
+            </div>
           </div>
 
           <div class="session-meta">
@@ -267,9 +297,48 @@
           <button class="button button-primary" (click)="startWorkout()">＋ Nuevo entrenamiento</button>
         </div>
 
-        @if (sessions().length > 0) {
+        <div class="history-filters" role="group" aria-label="Filtrar historial">
+          <button type="button" [class.active]="historyFilter() === 'all'" (click)="historyFilter.set('all')">
+            Todo <span>{{ sessions().length }}</span>
+          </button>
+          <button type="button" [class.active]="historyFilter() === 'account'" (click)="historyFilter.set('account')">
+            Cuenta <span>{{ accountHistoryCount() }}</span>
+          </button>
+          <button type="button" [class.active]="historyFilter() === 'device'" (click)="historyFilter.set('device')">
+            Este dispositivo <span>{{ localHistoryCount() }}</span>
+          </button>
+        </div>
+
+        @if (conflicts().length > 0) {
+          <section class="conflict-panel" aria-labelledby="conflict-title">
+            <div class="conflict-panel-heading">
+              <div>
+                <p class="eyebrow">REVISIÓN NECESARIA</p>
+                <h2 id="conflict-title">Hay versiones distintas de una sesión</h2>
+                <p>Elige qué versión conservar. No sobrescribiremos cambios sin tu confirmación.</p>
+              </div>
+            </div>
+            @for (conflict of conflicts(); track conflict.local.id) {
+              <article class="conflict-card">
+                <strong>{{ conflict.local.name }}</strong>
+                <div class="conflict-versions">
+                  <p><span>Este dispositivo</span>{{ conflict.local.exercises.length }} ejercicios · {{ conflict.local.startedAt | date:'short' }}</p>
+                  <p><span>Cuenta</span>{{ conflict.account.exercises.length }} ejercicios · {{ conflict.account.startedAt | date:'short' }}</p>
+                </div>
+                <div class="conflict-actions">
+                  <button class="button button-outline" type="button" (click)="resolveWorkoutConflict(conflict.local.id, 'account')">Conservar versión de la cuenta</button>
+                  <button class="button button-dark" type="button" (click)="resolveWorkoutConflict(conflict.local.id, 'local')">Conservar este dispositivo</button>
+                </div>
+              </article>
+            }
+          </section>
+        }
+
+        @if (historyLoading()) {
+          <div class="history-loading" role="status">Cargando el historial de tu cuenta…</div>
+        } @else if (visibleSessions().length > 0) {
           <div class="history-list">
-            @for (session of sessions(); track session.id) {
+            @for (session of visibleSessions(); track session.id) {
               <article class="history-card">
                 <div class="history-date">
                   <span class="history-day">{{ session.startedAt | date:'dd' }}</span>
@@ -283,6 +352,11 @@
                     </span>
                     <span class="completed-tag"><span>✓</span> Completado</span>
                   </div>
+                  @if (session.syncStatus === 'local' || session.syncStatus === 'pending') {
+                    <button class="text-link sync-session-button" type="button" (click)="syncWorkoutToAccount(session)">
+                      Guardar en mi cuenta →
+                    </button>
+                  }
                   <p class="history-subtitle">{{ session.startedAt | date:'EEEE, d MMMM':'':'es' }}</p>
                   <div class="history-stats">
                     <span>◷ {{ workoutDuration(session) }} min</span>
@@ -317,8 +391,8 @@
         } @else {
           <div class="empty-state history-empty">
             <span class="empty-illustration">◷</span>
-            <h2>Tu historial empieza aquí</h2>
-            <p>Cuando completes tu primer entrenamiento, lo encontrarás en esta lista.</p>
+            <h2>{{ historyFilter() === 'account' ? 'No hay sesiones en tu cuenta' : historyFilter() === 'device' ? 'No hay sesiones solo locales' : 'Tu historial empieza aquí' }}</h2>
+            <p>{{ historyFilter() === 'account' ? 'Inicia sesión y sincroniza una sesión local para guardarla en tu cuenta.' : 'Cuando completes tu primer entrenamiento, lo encontrarás en esta lista.' }}</p>
             <button class="button button-dark" (click)="startWorkout()">＋ Registrar mi primer entrenamiento</button>
           </div>
         }
@@ -407,7 +481,7 @@
             </div>
           }
         </section>
-        <p class="prototype-note"><span>◈</span> Versión inicial: tus entrenamientos se guardan solo en este dispositivo. La sincronización en la nube llegará más adelante.</p>
+        <p class="prototype-note"><span>◈</span> Tu historial de cuenta se sincroniza cuando inicias sesión; los datos locales se conservan como respaldo y puedes sincronizarlos manualmente.</p>
       </section>
     }
   </main>

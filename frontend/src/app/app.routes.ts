@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { DashboardPage } from './dashboard/dashboard-page';
 import { LandingPage } from './landing/landing-page';
 import { LoginPage } from './landing/login-page';
 import { RegisterPage } from './landing/register-page';
@@ -9,7 +8,11 @@ import { guestGuard } from './core/auth/guest.guard';
 
 export const routes: Routes = [
   { path: '', component: LandingPage, title: 'FitSync — Entrena con intención' },
-  { path: 'app', component: DashboardPage, title: 'FitSync — Tu espacio' },
+  {
+    path: 'app',
+    loadComponent: () => import('./dashboard/dashboard-page').then((module) => module.DashboardPage),
+    title: 'FitSync — Tu espacio',
+  },
   { path: 'login', component: LoginPage, canActivate: [guestGuard], title: 'Iniciar sesión — FitSync' },
   { path: 'register', component: RegisterPage, canActivate: [guestGuard], title: 'Crear cuenta — FitSync' },
   { path: 'profile', component: ProfilePage, canActivate: [authGuard], title: 'Mi perfil — FitSync' },

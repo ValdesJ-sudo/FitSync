@@ -80,7 +80,7 @@ class WeightEntryResponse(BaseModel):
 class WorkoutSetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str | None = None
+    id: UUID | None = None
     reps: int | None = Field(default=None, gt=0, le=1000)
     weight_kg: Decimal | None = Field(default=None, gt=0, le=1000)
 
@@ -88,7 +88,7 @@ class WorkoutSetRequest(BaseModel):
 class WorkoutExerciseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str | None = None
+    id: UUID | None = None
     name: str = Field(min_length=1, max_length=120)
     sets: list[WorkoutSetRequest] = Field(default_factory=list)
 
@@ -96,7 +96,7 @@ class WorkoutExerciseRequest(BaseModel):
 class WorkoutSessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str | None = None
+    id: UUID | None = None
     name: str = Field(min_length=1, max_length=120)
     started_at: str
     ended_at: str | None = None

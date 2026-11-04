@@ -27,6 +27,7 @@ class FakeSupabaseGateway:
             "locale": "es",
         }
         self.entries: list[dict[str, Any]] = []
+        self.workouts: list[dict[str, Any]] = []
         self.last_user_id: str | None = None
         self.last_access_token: str | None = None
         self.last_auth_payload: tuple[str, str] | None = None
@@ -125,7 +126,7 @@ class FakeSupabaseGateway:
     ) -> list[dict[str, Any]]:
         self.last_access_token = access_token
         self.last_user_id = user_id
-        return []
+        return self.workouts
 
     async def create_workout_session(
         self,
@@ -148,23 +149,27 @@ class FakeSupabaseGateway:
             sets = []
             for set_item in exercise.get("sets", []):
                 sets.append({
-                    "id": str(uuid4()),
+                    "id": str(set_item.get("id") or uuid4()),
                     "reps": set_item.get("reps"),
                     "weight_kg": set_item.get("weight_kg"),
                 })
             exercises.append({
-                "id": str(uuid4()),
+                "id": str(exercise.get("id") or uuid4()),
                 "name": exercise.get("name", "Ejercicio"),
                 "sets": sets,
             })
         created = {
-            "id": str(uuid4()),
+            "id": str(session.get("id") or uuid4()),
             "name": session["name"],
             "started_at": session["started_at"],
             "ended_at": session.get("ended_at"),
             "notes": session.get("notes", ""),
             "exercises": exercises,
         }
+        self.workouts = [
+            item for item in self.workouts if item["id"] != created["id"]
+        ]
+        self.workouts.insert(0, created)
         return created
 
     async def delete_workout_session(
@@ -419,6 +424,36 @@ def test_workout_session_is_saved_for_authenticated_user(
     assert response.json()["name"] == "Día de pecho"
     assert gateway.last_user_id == str(USER_ID)
     assert gateway.last_access_token == "user-access-token"
+    assert response.json()["exercises"][0]["sets"][0]["reps"] == 8
+
+    history = client.get("/api/v1/account/workouts")
+    assert history.status_code == 200
+    assert history.json()[0]["id"] == response.json()["id"]
+    assert history.json()[0]["exercises"][0]["name"] == "Press de banca"
+
+
+def test_active_workout_without_exercises_can_sync(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+
+    response = client.post(
+        "/api/v1/account/workouts/sync",
+        headers={"Origin": APP_ORIGIN},
+        json={
+            "id": str(uuid4()),
+            "name": "Sesión en curso",
+            "started_at": "2026-11-03T09:00:00Z",
+            "ended_at": None,
+            "notes": "",
+            "exercises": [],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["ended_at"] is None
+    assert response.json()["exercises"] == []
+    assert gateway.last_user_id == str(USER_ID)
 
 
 def test_write_request_requires_an_allowed_origin(
