@@ -176,3 +176,281 @@ html[data-theme='dark'] app-profile-page {
   --profile-success-border: var(--app-success-border);
   --profile-success-text: var(--app-success-text);
 }
+
+.loading-page {
+  animation: loading-content-in 180ms ease-out both;
+}
+
+.loading-welcome,
+.loading-start-card,
+.loading-stats,
+.loading-recent,
+.loading-history-list {
+  display: grid;
+}
+
+.loading-welcome {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 25px;
+  min-height: 92px;
+}
+
+.loading-copy {
+  display: grid;
+  gap: 10px;
+}
+
+.skeleton-line,
+.skeleton-block {
+  animation: skeleton-shimmer 1.35s ease-in-out infinite;
+  background: linear-gradient(
+    100deg,
+    var(--surface-raised) 25%,
+    var(--surface-high) 45%,
+    var(--surface-raised) 65%
+  );
+  background-size: 220% 100%;
+  border-radius: 6px;
+  display: block;
+}
+
+.skeleton-line {
+  height: 10px;
+}
+
+.skeleton-eyebrow {
+  width: 98px;
+}
+
+.skeleton-title {
+  height: 31px;
+  width: min(390px, 72vw);
+}
+
+.skeleton-description {
+  width: min(280px, 60vw);
+}
+
+.skeleton-mark {
+  border-radius: 50%;
+  height: 58px;
+  width: 58px;
+}
+
+.loading-start-card {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  grid-template-columns: minmax(0, 1fr) 30%;
+  margin-bottom: 19px;
+  min-height: 186px;
+  overflow: hidden;
+  padding: 26px;
+}
+
+.loading-start-kicker {
+  width: 165px;
+}
+
+.loading-start-title {
+  height: 23px;
+  margin-top: 5px;
+  width: min(240px, 55vw);
+}
+
+.skeleton-start-button {
+  height: 37px;
+  margin-top: 8px;
+  width: 170px;
+}
+
+.skeleton-art {
+  border-radius: 50%;
+  height: 132px;
+  justify-self: center;
+  width: 132px;
+}
+
+.loading-stats {
+  gap: 13px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 28px;
+}
+
+.loading-stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: grid;
+  gap: 12px;
+  min-height: 112px;
+  padding: 16px;
+}
+
+.skeleton-stat-label,
+.skeleton-stat-foot {
+  width: 90px;
+}
+
+.skeleton-stat-value {
+  height: 24px;
+  width: 110px;
+}
+
+.skeleton-stat-foot {
+  width: 130px;
+}
+
+.skeleton-recent-heading {
+  height: 17px;
+  margin: 0 0 14px;
+  width: 190px;
+}
+
+.loading-recent-row {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 12px;
+  min-height: 62px;
+}
+
+.skeleton-recent-icon {
+  border-radius: 9px;
+  height: 34px;
+  width: 34px;
+}
+
+.skeleton-recent-title {
+  width: 145px;
+}
+
+.skeleton-recent-subtitle {
+  width: 95px;
+}
+
+.loading-heading {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: 82px;
+}
+
+.skeleton-action {
+  height: 38px;
+  width: 174px;
+}
+
+.loading-filters {
+  margin-top: 4px;
+}
+
+.skeleton-filter {
+  border-radius: 999px;
+  height: 34px;
+  width: 100px;
+}
+
+.loading-history-list {
+  gap: 12px;
+}
+
+.loading-history-card {
+  align-items: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  display: flex;
+  gap: 16px;
+  min-height: 118px;
+  padding: 17px;
+}
+
+.skeleton-date {
+  flex: 0 0 47px;
+  height: 51px;
+}
+
+.loading-history-copy {
+  display: grid;
+  flex: 1;
+  gap: 10px;
+}
+
+.skeleton-history-title {
+  height: 15px;
+  width: min(210px, 52vw);
+}
+
+.skeleton-history-subtitle {
+  width: min(170px, 45vw);
+}
+
+.loading-history-meta {
+  display: flex;
+  gap: 12px;
+  margin-top: 5px;
+}
+
+.loading-history-meta .skeleton-line {
+  width: 72px;
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    background-position-x: -220%;
+  }
+}
+
+@keyframes loading-content-in {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 650px) {
+  .loading-start-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+  }
+
+  .skeleton-art,
+  .skeleton-mark {
+    display: none;
+  }
+
+  .loading-stats {
+    gap: 8px;
+  }
+
+  .loading-stat-card {
+    min-height: 92px;
+    padding: 11px 9px;
+  }
+
+  .skeleton-stat-foot {
+    width: 72px;
+  }
+
+  .loading-history-meta .skeleton-line:last-child {
+    display: none;
+  }
+
+  .skeleton-action {
+    width: 122px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-page,
+  .skeleton-line,
+  .skeleton-block {
+    animation: none;
+  }
+}

@@ -286,6 +286,80 @@
           }
         }
       </section>
+    } @else if (historyLoading()) {
+      <section class="page-wrap loading-page" role="status" aria-live="polite" aria-busy="true">
+        <span class="visually-hidden">Cargando tus entrenamientos…</span>
+        @if (view() === 'history') {
+          <div class="page-heading loading-heading" aria-hidden="true">
+            <div class="loading-copy">
+              <span class="skeleton-line skeleton-eyebrow"></span>
+              <span class="skeleton-line skeleton-title"></span>
+              <span class="skeleton-line skeleton-description"></span>
+            </div>
+            <span class="skeleton-block skeleton-action"></span>
+          </div>
+          <div class="history-filters loading-filters" aria-hidden="true">
+            <span class="skeleton-block skeleton-filter"></span>
+            <span class="skeleton-block skeleton-filter"></span>
+            <span class="skeleton-block skeleton-filter"></span>
+          </div>
+          <div class="loading-history-list" aria-hidden="true">
+            @for (card of [1, 2, 3]; track card) {
+              <article class="loading-history-card">
+                <span class="skeleton-block skeleton-date"></span>
+                <div class="loading-history-copy">
+                  <span class="skeleton-line skeleton-history-title"></span>
+                  <span class="skeleton-line skeleton-history-subtitle"></span>
+                  <div class="loading-history-meta">
+                    <span class="skeleton-line"></span>
+                    <span class="skeleton-line"></span>
+                    <span class="skeleton-line"></span>
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="loading-welcome" aria-hidden="true">
+            <div class="loading-copy">
+              <span class="skeleton-line skeleton-eyebrow"></span>
+              <span class="skeleton-line skeleton-title"></span>
+              <span class="skeleton-line skeleton-description"></span>
+            </div>
+            <span class="skeleton-block skeleton-mark"></span>
+          </div>
+          <div class="loading-start-card" aria-hidden="true">
+            <div class="loading-copy">
+              <span class="skeleton-line skeleton-start-kicker"></span>
+              <span class="skeleton-line skeleton-start-title"></span>
+              <span class="skeleton-line skeleton-description"></span>
+              <span class="skeleton-block skeleton-start-button"></span>
+            </div>
+            <span class="skeleton-block skeleton-art"></span>
+          </div>
+          <div class="loading-stats" aria-hidden="true">
+            @for (card of [1, 2, 3]; track card) {
+              <article class="loading-stat-card">
+                <span class="skeleton-line skeleton-stat-label"></span>
+                <span class="skeleton-line skeleton-stat-value"></span>
+                <span class="skeleton-line skeleton-stat-foot"></span>
+              </article>
+            }
+          </div>
+          <div class="loading-recent">
+            <span class="skeleton-line skeleton-recent-heading" aria-hidden="true"></span>
+            @for (row of [1, 2, 3]; track row) {
+              <article class="loading-recent-row" aria-hidden="true">
+                <span class="skeleton-block skeleton-recent-icon"></span>
+                <div class="loading-copy">
+                  <span class="skeleton-line skeleton-recent-title"></span>
+                  <span class="skeleton-line skeleton-recent-subtitle"></span>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
     } @else if (view() === 'history') {
       <section class="page-wrap">
         <div class="page-heading">
@@ -334,9 +408,7 @@
           </section>
         }
 
-        @if (historyLoading()) {
-          <div class="history-loading" role="status">Cargando el historial de tu cuenta…</div>
-        } @else if (visibleSessions().length > 0) {
+        @if (visibleSessions().length > 0) {
           <div class="history-list">
             @for (session of visibleSessions(); track session.id) {
               <article class="history-card">
