@@ -21,6 +21,7 @@
   --app-primary: #b7f500;
   --app-primary-hover: #a7e000;
   --app-primary-active: #96ca00;
+  --app-on-primary: #111827;
   --app-secondary: #008b5e;
   --app-danger: #b91c1c;
   --app-danger-bg: #fff1f2;
@@ -49,21 +50,22 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  background: #090d16;
-  color: #f8fafc;
-  --app-canvas: #090d16;
-  --app-surface: #0f172a;
-  --app-surface-recessed: #0b1120;
-  --app-surface-raised: #1e293b;
-  --app-text-primary: #f8fafc;
-  --app-text-secondary: #94a3b8;
-  --app-text-muted: #64748b;
-  --app-border: #1e293b;
-  --app-border-strong: #334155;
-  --app-primary: #1d4ed8;
-  --app-primary-hover: #1e40af;
-  --app-primary-active: #172554;
-  --app-secondary: #38bdf8;
+  background: #090a0e;
+  color: #f4f4f5;
+  --app-canvas: #090a0e;
+  --app-surface: #15161d;
+  --app-surface-recessed: #101116;
+  --app-surface-raised: #1b1c23;
+  --app-text-primary: #f4f4f5;
+  --app-text-secondary: #a1a1aa;
+  --app-text-muted: #71717a;
+  --app-border: #24252d;
+  --app-border-strong: #303139;
+  --app-primary: #f4f4f5;
+  --app-primary-hover: #e4e4e7;
+  --app-primary-active: #d4d4d8;
+  --app-on-primary: #111116;
+  --app-secondary: #a1a1aa;
   --app-danger: #f43f5e;
   --app-danger-bg: #2a1118;
   --app-danger-border: #7f1d1d;
@@ -71,12 +73,12 @@
   --app-success-bg: #10251c;
   --app-success-border: #166534;
   --app-success-text: #bbf7d0;
-  --app-switch-surface: rgb(15 23 42 / 94%);
-  --surface-high: #334155;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-active: #172554;
-  --secondary: #38bdf8;
+  --app-switch-surface: rgb(21 22 29 / 94%);
+  --surface-high: #24252d;
+  --primary: #f4f4f5;
+  --primary-hover: #e4e4e7;
+  --primary-active: #d4d4d8;
+  --secondary: #a1a1aa;
   --danger: #f43f5e;
 }
 
@@ -109,7 +111,7 @@ summary:focus-visible {
 
 ::selection {
   background: var(--app-primary);
-  color: var(--app-text-primary);
+  color: var(--app-on-primary);
 }
 
 html[data-theme='light'] app-landing-page,
@@ -147,6 +149,7 @@ html[data-theme='light'] app-profile-page {
   --profile-border-strong: var(--app-border-strong);
   --profile-primary: #2563eb;
   --profile-primary-hover: #1d4ed8;
+  --profile-on-primary: #fff;
   --profile-secondary: #047857;
   --profile-danger-bg: var(--app-danger-bg);
   --profile-danger-border: var(--app-danger-border);
@@ -166,9 +169,10 @@ html[data-theme='dark'] app-profile-page {
   --profile-text-muted: var(--app-text-muted);
   --profile-border: var(--app-border);
   --profile-border-strong: var(--app-border-strong);
-  --profile-primary: #1d4ed8;
-  --profile-primary-hover: #1e40af;
-  --profile-secondary: #38bdf8;
+  --profile-primary: #f4f4f5;
+  --profile-primary-hover: #e4e4e7;
+  --profile-on-primary: #111116;
+  --profile-secondary: #a1a1aa;
   --profile-danger-bg: var(--app-danger-bg);
   --profile-danger-border: var(--app-danger-border);
   --profile-danger-text: var(--app-danger-text);

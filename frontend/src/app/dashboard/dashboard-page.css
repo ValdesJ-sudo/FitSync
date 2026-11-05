@@ -32,9 +32,9 @@
 
 .brand-mark {
   align-items: center;
-  background: #c3f36b;
+  background: #f4f4f5;
   border-radius: 10px;
-  color: #19271e;
+  color: #111116;
   display: inline-flex;
   font-size: 19px;
   height: 34px;
@@ -767,7 +767,7 @@
 .history-filters button.active {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--app-on-primary);
 }
 
 .history-filters span {
@@ -1736,20 +1736,20 @@
 }
 
 :host {
-  --canvas: #090d16;
-  --surface: #0f172a;
-  --surface-recessed: #0b1120;
-  --surface-raised: #1e293b;
-  --surface-high: #334155;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --border: #1e293b;
-  --border-strong: #334155;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-active: #172554;
-  --secondary: #38bdf8;
+  --canvas: #090a0e;
+  --surface: #15161d;
+  --surface-recessed: #101116;
+  --surface-raised: #1b1c23;
+  --surface-high: #24252d;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --border: #24252d;
+  --border-strong: #303139;
+  --primary: #f4f4f5;
+  --primary-hover: #e4e4e7;
+  --primary-active: #d4d4d8;
+  --secondary: #a1a1aa;
   --danger: #f43f5e;
   background: var(--canvas);
   color: var(--text-primary);
@@ -1761,7 +1761,7 @@
 }
 
 .sidebar {
-  background: #0a0e17;
+  background: #101116;
   border-right: 1px solid var(--border);
   color: var(--text-primary);
 }
@@ -1772,7 +1772,6 @@
   color: var(--text-primary);
 }
 
-.brand-mark,
 .welcome-mark,
 .art-dumbbell {
   background: var(--surface-raised);
@@ -1876,7 +1875,7 @@
 }
 
 .topbar {
-  background: var(--surface);
+  background: var(--canvas);
   border-color: var(--border);
 }
 
@@ -1893,14 +1892,14 @@
 }
 
 .local-badge {
-  border-color: var(--primary);
+  border-color: var(--border);
   color: var(--secondary);
 }
 
 .status-dot,
 .active-indicator,
 .pulse-dot {
-  background: var(--secondary);
+  background: #34d399;
   box-shadow: none;
 }
 
@@ -1911,7 +1910,7 @@
 .start-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--primary);
+  border-left: 3px solid var(--border-strong);
   border-radius: 8px;
   color: var(--text-primary);
 }
@@ -1970,7 +1969,7 @@
 
 .button-primary {
   background: var(--primary);
-  color: #fff;
+  color: #111116;
 }
 
 .button-primary:hover {
@@ -2276,7 +2275,7 @@
 
   .mobile-header {
     align-items: center;
-    background: #0a0e17;
+    background: #101116;
     border-bottom: 1px solid var(--border);
     display: flex;
     height: 58px;
@@ -2315,7 +2314,7 @@
   }
 
   .mobile-site-navigation {
-    background: #0a0e17;
+    background: #101116;
     border-bottom: 1px solid var(--border);
     display: grid;
     gap: 2px;
