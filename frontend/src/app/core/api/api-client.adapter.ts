@@ -25,6 +25,12 @@ export class ApiClientAdapter {
     });
   }
 
+  put<T>(path: string, body: unknown): Observable<T> {
+    return this.http.put<T>(`${this.baseUrl}${path}`, body, {
+      withCredentials: true,
+    });
+  }
+
   delete<T>(path: string): Observable<T> {
     return this.http.delete<T>(`${this.baseUrl}${path}`, {
       withCredentials: true,

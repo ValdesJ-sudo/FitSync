@@ -20,6 +20,7 @@
       <button (click)="view.set('home'); showExercisePicker.set(false); mobileMenuOpen.set(false)">Resumen</button>
       <button (click)="view.set('history'); showExercisePicker.set(false); mobileMenuOpen.set(false)">Historial</button>
       <a routerLink="/profile" (click)="mobileMenuOpen.set(false)">Mi perfil</a>
+      <a routerLink="/routines" (click)="mobileMenuOpen.set(false)">Mis rutinas</a>
       @if (activeWorkout()) {
         <button (click)="showExercisePicker.set(false); mobileMenuOpen.set(false)">Sesión activa</button>
       }
@@ -59,6 +60,9 @@
           <span class="active-indicator"></span>
         }
       </button>
+      <a class="nav-link" routerLink="/routines">
+        <span class="nav-icon">▤</span> Mis rutinas
+      </a>
     </nav>
 
     <div class="sidebar-bottom">

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.core.config import Settings
-from app.db.supabase_gateway import SupabaseGateway
+from app.db.supabase_gateway import SupabaseGateway, SupabaseRequestError
 
 
 @pytest.mark.asyncio
@@ -53,3 +53,120 @@ async def test_profile_update_uses_anon_key_and_user_token() -> None:
     assert requests[0].headers["apikey"] == "test-anon-key"
     assert requests[0].headers["authorization"] == "Bearer user-access-token"
     assert requests[0].read() == b'{"unit_system":"imperial"}'
+
+
+@pytest.mark.asyncio
+async def test_save_routine_uses_atomic_rpc_and_reads_saved_routine() -> None:
+    requests: list[httpx.Request] = []
+    routine_id = "routine-id"
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/rest/v1/rpc/save_routine":
+            return httpx.Response(200, json=routine_id)
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "id": routine_id,
+                    "name": "Día de pecho",
+                    "description": None,
+                    "is_archived": False,
+                    "created_at": "2026-11-05T12:00:00Z",
+                    "updated_at": "2026-11-05T12:00:00Z",
+                    "routine_exercises": [
+                        {
+                            "id": "routine-exercise-id",
+                            "exercise_id": "exercise-id",
+                            "position": 0,
+                            "target_sets": 4,
+                            "target_reps": 8,
+                            "target_weight_kg": "42.50",
+                            "rest_seconds": 90,
+                            "notes": None,
+                            "exercise": {"id": "exercise-id", "name": "Press de banca"},
+                        }
+                    ],
+                }
+            ],
+        )
+
+    client = httpx.AsyncClient(
+        base_url="https://fitsync-test.supabase.co/",
+        transport=httpx.MockTransport(respond),
+    )
+    gateway = SupabaseGateway(
+        Settings(
+            supabase_url="https://fitsync-test.supabase.co",
+            supabase_anon_key="test-anon-key",
+        ),
+        client=client,
+    )
+    try:
+        saved = await gateway.save_routine(
+            "user-access-token",
+            "current-user",
+            None,
+            {
+                "name": "Día de pecho",
+                "description": None,
+                "is_archived": False,
+                "exercises": [
+                    {
+                        "exercise_id": "exercise-id",
+                        "target_sets": 4,
+                        "target_reps": 8,
+                        "target_weight_kg": "42.50",
+                        "rest_seconds": 90,
+                        "notes": None,
+                    }
+                ],
+            },
+        )
+    finally:
+        await client.aclose()
+
+    assert saved is not None
+    assert saved["exercises"][0]["exercise_name"] == "Press de banca"
+    assert [request.url.path for request in requests] == [
+        "/rest/v1/rpc/save_routine",
+        "/rest/v1/routines",
+    ]
+    assert requests[0].headers["apikey"] == "test-anon-key"
+    assert requests[0].headers["authorization"]
+    assert requests[0].read() == (
+        b'{"p_routine_id":null,"p_name":"D\xc3\xada de pecho",'
+        b'"p_description":null,"p_is_archived":false,"p_exercises":['
+        b'{"exercise_id":"exercise-id","target_sets":4,"target_reps":8,'
+        b'"target_weight_kg":"42.50","rest_seconds":90,"notes":null}]}'
+    )
+    assert requests[1].url.params["id"] == "eq.routine-id"
+    assert requests[1].url.params["user_id"] == "eq.current-user"
+
+
+@pytest.mark.asyncio
+async def test_supabase_error_code_is_available_for_safe_api_error_mapping() -> None:
+    client = httpx.AsyncClient(
+        base_url="https://fitsync-test.supabase.co/",
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                404,
+                json={"code": "P0002", "message": "Routine not found"},
+            )
+        ),
+    )
+    gateway = SupabaseGateway(
+        Settings(
+            supabase_url="https://fitsync-test.supabase.co",
+            supabase_anon_key="test-anon-key",
+        ),
+        client=client,
+    )
+    try:
+        with pytest.raises(SupabaseRequestError) as error:
+            await gateway._request_json("GET", "rest/v1/routines")
+    finally:
+        await client.aclose()
+
+    assert error.value.status_code == 404
+    assert error.value.error_code == "P0002"

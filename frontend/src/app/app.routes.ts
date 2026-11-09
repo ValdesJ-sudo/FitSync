@@ -13,6 +13,12 @@ export const routes: Routes = [
     loadComponent: () => import('./dashboard/dashboard-page').then((module) => module.DashboardPage),
     title: 'FitSync — Tu espacio',
   },
+  {
+    path: 'routines',
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./features/routines/routines.routes').then((module) => module.routinesRoutes),
+  },
   { path: 'login', component: LoginPage, canActivate: [guestGuard], title: 'Iniciar sesión — FitSync' },
   { path: 'register', component: RegisterPage, canActivate: [guestGuard], title: 'Crear cuenta — FitSync' },
   { path: 'profile', component: ProfilePage, canActivate: [authGuard], title: 'Mi perfil — FitSync' },

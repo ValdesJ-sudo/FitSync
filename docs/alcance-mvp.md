@@ -2,7 +2,7 @@
 
 ## Implementación iniciada
 
-La base de cuenta/perfil está implementada: registro e inicio de sesión, preferencias de unidades, objetivo y registros de peso, y campo de gimnasio privado. El entrenamiento de `/app` carga el historial de la cuenta y sincroniza sesiones activas y finalizadas cuando hay sesión; conserva un respaldo local y permite resolver conflictos. Falta validarlo contra un proyecto Supabase real y completar rutinas remotas. Nutrición todavía no está implementada.
+La base de cuenta/perfil está implementada: registro e inicio de sesión, preferencias de unidades, objetivo y registros de peso, y campo de gimnasio privado. El entrenamiento de `/app` carga el historial de la cuenta y sincroniza sesiones activas y finalizadas cuando hay sesión; conserva un respaldo local y permite resolver conflictos. Las rutinas tienen persistencia remota por cuenta y operaciones de listar, crear, editar, archivar y eliminar; falta validarlas contra un proyecto Supabase real. Nutrición todavía no está implementada.
 
 ## Objetivo
 

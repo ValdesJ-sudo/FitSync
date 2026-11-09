@@ -28,6 +28,17 @@ class FakeSupabaseGateway:
         }
         self.entries: list[dict[str, Any]] = []
         self.workouts: list[dict[str, Any]] = []
+        self.routines: dict[str, dict[str, Any]] = {}
+        self.routine_owners: dict[str, str] = {}
+        self.routine_save_error: SupabaseRequestError | None = None
+        self.exercise_catalog = [
+            {
+                "id": str(uuid4()),
+                "name": "Press de banca",
+                "muscle_group": "chest",
+                "equipment": "barbell",
+            }
+        ]
         self.last_user_id: str | None = None
         self.last_access_token: str | None = None
         self.last_auth_payload: tuple[str, str] | None = None
@@ -118,6 +129,89 @@ class FakeSupabaseGateway:
         }
         self.entries.insert(0, entry)
         return entry
+
+    async def list_exercises(self, access_token: str) -> list[dict[str, Any]]:
+        self.last_access_token = access_token
+        return self.exercise_catalog
+
+    async def list_routines(
+        self,
+        access_token: str,
+        user_id: str,
+    ) -> list[dict[str, Any]]:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        return [
+            routine
+            for routine_id, routine in self.routines.items()
+            if self.routine_owners[routine_id] == user_id
+        ]
+
+    async def get_routine(
+        self,
+        access_token: str,
+        user_id: str,
+        routine_id: str,
+    ) -> dict[str, Any] | None:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        if self.routine_owners.get(routine_id) != user_id:
+            return None
+        return self.routines.get(routine_id)
+
+    async def save_routine(
+        self,
+        access_token: str,
+        user_id: str,
+        routine_id: str | None,
+        routine: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        if self.routine_save_error is not None:
+            raise self.routine_save_error
+        if routine_id and self.routine_owners.get(routine_id) != user_id:
+            return None
+        saved_id = routine_id or str(uuid4())
+        exercises = [
+            {
+                "id": str(uuid4()),
+                "position": position,
+                "exercise_name": next(
+                    exercise["name"]
+                    for exercise in self.exercise_catalog
+                    if exercise["id"] == item["exercise_id"]
+                ),
+                **item,
+            }
+            for position, item in enumerate(routine["exercises"])
+        ]
+        saved = {
+            "id": saved_id,
+            "name": routine["name"],
+            "description": routine["description"],
+            "is_archived": routine["is_archived"],
+            "created_at": "2026-11-05T12:00:00Z",
+            "updated_at": "2026-11-05T12:00:00Z",
+            "exercises": exercises,
+        }
+        self.routines[saved_id] = saved
+        self.routine_owners[saved_id] = user_id
+        return saved
+
+    async def delete_routine(
+        self,
+        access_token: str,
+        user_id: str,
+        routine_id: str,
+    ) -> bool:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        if self.routine_owners.get(routine_id) != user_id:
+            return False
+        del self.routines[routine_id]
+        del self.routine_owners[routine_id]
+        return True
 
     async def list_workout_sessions(
         self,
@@ -484,3 +578,147 @@ def test_logout_revokes_session_and_clears_cookies(
     assert gateway.last_access_token == "user-access-token"
     assert "fitsync_access=" in response.headers["set-cookie"]
     assert "max-age=0" in response.headers["set-cookie"].lower()
+
+
+def test_routine_crud_uses_authenticated_owner_and_catalog_exercises(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+    exercise_id = gateway.exercise_catalog[0]["id"]
+    body = {
+        "name": "Día de pecho",
+        "description": "Fuerza",
+        "is_archived": False,
+        "exercises": [
+            {
+                "exercise_id": exercise_id,
+                "target_sets": 4,
+                "target_reps": 8,
+                "target_weight_kg": 42.5,
+                "rest_seconds": 90,
+                "notes": "Controla el movimiento",
+            }
+        ],
+    }
+
+    exercises_response = client.get("/api/v1/account/exercises")
+    assert exercises_response.status_code == 200
+    assert exercises_response.json()[0]["id"] == exercise_id
+    assert gateway.last_access_token == "user-access-token"
+
+    create_response = client.post(
+        "/api/v1/account/routines",
+        headers={"Origin": APP_ORIGIN},
+        json=body,
+    )
+    assert create_response.status_code == 201
+    routine_id = create_response.json()["id"]
+    assert create_response.json()["exercises"][0]["exercise_name"] == "Press de banca"
+    assert create_response.json()["exercises"][0]["position"] == 0
+    assert gateway.routine_owners[routine_id] == str(USER_ID)
+
+    assert client.get("/api/v1/account/routines").json()[0]["id"] == routine_id
+    assert client.get(f"/api/v1/account/routines/{routine_id}").status_code == 200
+
+    body["name"] = "Pecho actualizado"
+    update_response = client.put(
+        f"/api/v1/account/routines/{routine_id}",
+        headers={"Origin": APP_ORIGIN},
+        json=body,
+    )
+    assert update_response.status_code == 200
+    assert update_response.json()["name"] == "Pecho actualizado"
+    assert gateway.last_user_id == str(USER_ID)
+
+    delete_response = client.delete(
+        f"/api/v1/account/routines/{routine_id}",
+        headers={"Origin": APP_ORIGIN},
+    )
+    assert delete_response.status_code == 200
+    assert delete_response.json() == {"deleted": True}
+    assert routine_id not in gateway.routines
+
+
+def test_routine_request_cannot_choose_another_owner(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+
+    response = client.post(
+        "/api/v1/account/routines",
+        headers={"Origin": APP_ORIGIN},
+        json={
+            "name": "Rutina manipulada",
+            "user_id": str(OTHER_USER_ID),
+            "exercises": [],
+        },
+    )
+
+    assert response.status_code == 422
+    assert gateway.routines == {}
+
+
+def test_routine_endpoints_do_not_disclose_or_mutate_another_users_routine(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+    routine_id = str(uuid4())
+    gateway.routines[routine_id] = {
+        "id": routine_id,
+        "name": "Rutina privada",
+        "description": None,
+        "is_archived": False,
+        "created_at": "2026-11-05T12:00:00Z",
+        "updated_at": "2026-11-05T12:00:00Z",
+        "exercises": [],
+    }
+    gateway.routine_owners[routine_id] = str(OTHER_USER_ID)
+    headers = {"Origin": APP_ORIGIN}
+
+    assert client.get(f"/api/v1/account/routines/{routine_id}").status_code == 404
+    assert (
+        client.put(
+            f"/api/v1/account/routines/{routine_id}",
+            headers=headers,
+            json={"name": "Intento de edición", "exercises": []},
+        ).status_code
+        == 404
+    )
+    assert (
+        client.delete(
+            f"/api/v1/account/routines/{routine_id}",
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert gateway.routines[routine_id]["name"] == "Rutina privada"
+    assert gateway.routine_owners[routine_id] == str(OTHER_USER_ID)
+
+
+def test_routine_rpc_not_found_is_distinguished_from_a_missing_migration(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+    gateway.routine_save_error = SupabaseRequestError(404, "PGRST202")
+    response = client.post(
+        "/api/v1/account/routines",
+        headers={"Origin": APP_ORIGIN},
+        json={"name": "Rutina nueva", "exercises": []},
+    )
+
+    assert response.status_code == 502
+
+
+def test_routine_rpc_reports_an_owned_routine_not_found(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+    routine_id = str(uuid4())
+    gateway.routine_save_error = SupabaseRequestError(404, "P0002")
+    response = client.put(
+        f"/api/v1/account/routines/{routine_id}",
+        headers={"Origin": APP_ORIGIN},
+        json={"name": "Editar rutina", "exercises": []},
+    )
+
+    assert response.status_code == 404

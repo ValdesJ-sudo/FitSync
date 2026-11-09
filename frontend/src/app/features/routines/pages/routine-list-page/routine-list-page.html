@@ -1,0 +1,64 @@
+<main class="routines-page">
+  <header class="page-header">
+    <a class="brand" routerLink="/app"><span class="brand-mark">F</span><span>fitsync<span class="brand-dot">.</span></span></a>
+    <nav aria-label="Navegación de rutinas">
+      <a routerLink="/app">Volver a mi espacio</a>
+      <a routerLink="/profile">Mi perfil</a>
+    </nav>
+  </header>
+
+  <section class="page-content">
+    <div class="heading-row">
+      <div>
+        <p class="eyebrow">PLANIFICA TU PROGRESO</p>
+        <h1>Mis rutinas</h1>
+        <p class="description">Organiza ejercicios y objetivos para tus próximos entrenamientos.</p>
+      </div>
+      <a class="primary-button" routerLink="/routines/new">＋ Crear rutina</a>
+    </div>
+
+    @if (error()) {
+      <div class="alert" role="alert">
+        <span>{{ error() }}</span>
+        @if (routines().length === 0) {
+          <button type="button" (click)="load()">Reintentar</button>
+        }
+      </div>
+    }
+    @if (notice()) {
+      <p class="notice" role="status">{{ notice() }}</p>
+    }
+    @if (loading()) {
+      <p class="loading" role="status">Cargando tus rutinas…</p>
+    } @else if (routines().length === 0 && !error()) {
+      <section class="empty-card">
+        <span aria-hidden="true">▤</span>
+        <h2>Aún no tienes rutinas</h2>
+        <p>Crea una rutina y añade ejercicios del catálogo disponible para tu cuenta.</p>
+        <a class="primary-button" routerLink="/routines/new">Crear mi primera rutina</a>
+      </section>
+    } @else {
+      <div class="routine-grid">
+        @for (routine of routines(); track routine.id) {
+          <article class="routine-card">
+            <a class="routine-card-main" [routerLink]="['/routines', routine.id]">
+              <span class="routine-count">{{ routine.exercises.length }} ejercicios</span>
+              <h2>{{ routine.name }}</h2>
+              <p>{{ routine.description || 'Sin descripción' }}</p>
+            </a>
+            <div class="card-actions">
+              <a [routerLink]="['/routines', routine.id, 'edit']">Editar</a>
+              <button
+                type="button"
+                [disabled]="deletingId() === routine.id"
+                (click)="deleteRoutine(routine)"
+              >
+                {{ deletingId() === routine.id ? 'Eliminando…' : 'Eliminar' }}
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</main>

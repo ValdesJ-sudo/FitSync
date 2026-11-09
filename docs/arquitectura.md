@@ -5,7 +5,7 @@ flowchart TD
     ROUTE -->|/| LAND[Portada]
     ROUTE -->|/login y /register| AUTHUI[Formularios de cuenta]
     ROUTE -->|/profile| PROFILE[Perfil y registros de peso]
-    ROUTE -->|/app| DEMO[Demo de entrenamientos]
+    ROUTE -->|/app y /routines| WORKOUT[Entrenamientos y rutinas]
 
     AUTHUI -->|/api/v1/auth/*| API[FastAPI]
     PROFILE -->|/api/v1/account/* + HttpOnly cookie| API
@@ -13,7 +13,8 @@ flowchart TD
     API -->|JWT del usuario; PostgREST| DB[(Supabase PostgreSQL)]
     DB --> RLS[Políticas RLS: dueño del registro]
 
-    DEMO --> LOCAL[(localStorage del navegador)]
+    WORKOUT --> LOCAL[(localStorage de sesiones)]
+    WORKOUT -->|/api/v1/account/workouts y /routines| API
     COMPOSE[Docker Compose] --> FE
     COMPOSE --> API
     API -. "URL configurada por entorno" .-> DB
@@ -22,8 +23,8 @@ flowchart TD
 ## Componentes y límites
 
 - `frontend/`: Angular standalone. `ApiClientAdapter` concentra las solicitudes HTTP del cliente; las funciones no acceden directamente a proveedores ni a credenciales de Supabase. El navegador no lee ni persiste tokens de sesión.
-- `backend/`: FastAPI ofrece autenticación, perfil y registros de peso. `SupabaseGateway` concentra llamadas HTTP externas. FastAPI establece cookies `HttpOnly`, valida/refresca la sesión consultando Supabase Auth y exige `Origin` permitido para operaciones que cambian estado; pasa el JWT del usuario a PostgREST.
+- `backend/`: FastAPI ofrece autenticación, perfil, registros de peso, entrenamientos y rutinas. `SupabaseGateway` concentra llamadas HTTP externas. FastAPI establece cookies `HttpOnly`, valida/refresca la sesión consultando Supabase Auth y exige `Origin` permitido para operaciones que cambian estado; pasa el JWT del usuario a PostgREST.
 - `supabase/`: PostgreSQL, Auth, migraciones y RLS. La clave anon/publishable se mantiene en el entorno del servidor. No se usa `service_role` para datos del usuario; el JWT mantiene RLS activo.
 - `compose.yaml`: orquesta frontend y API. Supabase/PostgreSQL se configura como servicio independiente; no se incluye una base PostgreSQL aislada del Auth de Supabase.
 
-`/app` conserva `localStorage` como respaldo, carga el historial de la cuenta y sincroniza sesiones activas y finalizadas mediante la API autenticada. El historial distingue datos de cuenta y del dispositivo; los conflictos se resuelven con una elección explícita. Las rutinas remotas, la nutrición y las aplicaciones móviles siguen siendo etapas posteriores. El contrato funcional está en [docs/alcance-mvp.md](alcance-mvp.md), y las tablas en [docs/modelo-datos.md](modelo-datos.md).
+`/app` conserva `localStorage` para sesiones, carga el historial de la cuenta y sincroniza sesiones activas y finalizadas mediante la API autenticada. El historial distingue datos de cuenta y del dispositivo; los conflictos se resuelven con una elección explícita. `/routines` mantiene las rutinas en Supabase por cuenta y utiliza el catálogo de ejercicios visible para el usuario. Nutrición y aplicaciones móviles siguen siendo etapas posteriores. El contrato funcional está en [docs/alcance-mvp.md](alcance-mvp.md), y las tablas en [docs/modelo-datos.md](modelo-datos.md).

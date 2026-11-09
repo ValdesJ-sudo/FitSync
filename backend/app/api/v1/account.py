@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
@@ -21,8 +21,11 @@ from app.db.supabase_gateway import (
 from app.schemas.account import (
     AuthStateResponse,
     AuthenticatedUserResponse,
+    ExerciseCatalogResponse,
     ProfileResponse,
     ProfileUpdateRequest,
+    RoutineResponse,
+    RoutineSaveRequest,
     SignInRequest,
     SignUpRequest,
     WeightEntryCreateRequest,
@@ -269,6 +272,143 @@ async def create_weight_entry(
 
 
 @router.get(
+    "/account/exercises",
+    response_model=list[ExerciseCatalogResponse],
+)
+async def list_exercises(
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> list[ExerciseCatalogResponse]:
+    try:
+        rows = await gateway.list_exercises(user.access_token)
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    return [ExerciseCatalogResponse.model_validate(row) for row in rows]
+
+
+@router.get(
+    "/account/routines",
+    response_model=list[RoutineResponse],
+)
+async def list_routines(
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> list[RoutineResponse]:
+    try:
+        rows = await gateway.list_routines(user.access_token, str(user.id))
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    return [RoutineResponse.model_validate(row) for row in rows]
+
+
+@router.get(
+    "/account/routines/{routine_id}",
+    response_model=RoutineResponse,
+)
+async def get_routine(
+    routine_id: UUID,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> RoutineResponse:
+    try:
+        routine = await gateway.get_routine(
+            user.access_token,
+            str(user.id),
+            str(routine_id),
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    if routine is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró esta rutina.",
+        )
+    return RoutineResponse.model_validate(routine)
+
+
+@router.post(
+    "/account/routines",
+    response_model=RoutineResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_same_origin)],
+)
+async def create_routine(
+    body: RoutineSaveRequest,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> RoutineResponse:
+    try:
+        routine = await gateway.save_routine(
+            user.access_token,
+            str(user.id),
+            None,
+            body.model_dump(mode="json"),
+        )
+    except SupabaseRequestError as error:
+        raise _routine_write_error(error) from error
+    except SupabaseUnavailableError as error:
+        raise _supabase_unavailable() from error
+    if routine is None:
+        raise _supabase_unavailable()
+    return RoutineResponse.model_validate(routine)
+
+
+@router.put(
+    "/account/routines/{routine_id}",
+    response_model=RoutineResponse,
+    dependencies=[Depends(require_same_origin)],
+)
+async def update_routine(
+    routine_id: UUID,
+    body: RoutineSaveRequest,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> RoutineResponse:
+    try:
+        routine = await gateway.save_routine(
+            user.access_token,
+            str(user.id),
+            str(routine_id),
+            body.model_dump(mode="json"),
+        )
+    except SupabaseRequestError as error:
+        raise _routine_write_error(error) from error
+    except SupabaseUnavailableError as error:
+        raise _supabase_unavailable() from error
+    if routine is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró esta rutina.",
+        )
+    return RoutineResponse.model_validate(routine)
+
+
+@router.delete(
+    "/account/routines/{routine_id}",
+    dependencies=[Depends(require_same_origin)],
+)
+async def delete_routine(
+    routine_id: UUID,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> dict[str, bool]:
+    try:
+        deleted = await gateway.delete_routine(
+            user.access_token,
+            str(user.id),
+            str(routine_id),
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró esta rutina.",
+        )
+    return {"deleted": True}
+
+
+@router.get(
     "/account/workouts",
     response_model=list[WorkoutSessionResponse],
 )
@@ -501,3 +641,17 @@ def _supabase_unavailable() -> HTTPException:
         status_code=status.HTTP_502_BAD_GATEWAY,
         detail="El servicio de datos no está disponible. Inténtalo nuevamente.",
     )
+
+
+def _routine_write_error(error: SupabaseRequestError) -> HTTPException:
+    if error.status_code == 404 and error.error_code == "P0002":
+        return HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró esta rutina.",
+        )
+    if error.status_code in (400, 403, 422):
+        return HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Revisa los ejercicios seleccionados y vuelve a intentarlo.",
+        )
+    return _supabase_unavailable()

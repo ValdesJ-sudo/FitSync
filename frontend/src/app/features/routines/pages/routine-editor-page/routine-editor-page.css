@@ -1,0 +1,285 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f5f7f4;
+  color: #17241f;
+}
+
+.editor-header {
+  align-items: center;
+  background: #17241f;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  padding: 18px max(24px, calc((100% - 900px) / 2));
+}
+
+.editor-header a:last-child {
+  color: #e8eee9;
+  text-decoration: none;
+}
+
+.brand {
+  align-items: center;
+  color: inherit;
+  display: flex;
+  font-size: 20px;
+  font-weight: 750;
+  gap: 9px;
+  text-decoration: none;
+}
+
+.brand-mark {
+  align-items: center;
+  background: #f4f4f5;
+  border-radius: 9px;
+  color: #111116;
+  display: inline-flex;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+.brand-dot {
+  color: #c3f36b;
+}
+
+.editor-content {
+  margin: 0 auto;
+  max-width: 900px;
+  padding: 50px 24px 70px;
+}
+
+.eyebrow {
+  color: #57714f;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.3px;
+  margin: 0 0 9px;
+}
+
+h1 {
+  font-size: clamp(32px, 5vw, 44px);
+  letter-spacing: -1.5px;
+  margin: 0;
+}
+
+.description,
+.section-heading p {
+  color: #66716b;
+  line-height: 1.5;
+}
+
+.form-card,
+.exercise-card {
+  background: #fff;
+  border: 1px solid #e1e7e2;
+  border-radius: 13px;
+  padding: 21px;
+}
+
+.form-card {
+  display: grid;
+  gap: 18px;
+  margin: 28px 0 34px;
+}
+
+label {
+  display: grid;
+  gap: 7px;
+}
+
+label > span,
+.target-grid label span {
+  color: #34443a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+label small {
+  color: #839087;
+  font-size: 10px;
+}
+
+input,
+textarea,
+select {
+  background: #fff;
+  border: 1px solid #ccd5ce;
+  border-radius: 7px;
+  color: #17241f;
+  font: inherit;
+  min-height: 42px;
+  padding: 9px 11px;
+  width: 100%;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.archive-toggle {
+  align-items: center;
+  display: flex;
+}
+
+.archive-toggle input {
+  min-height: auto;
+  width: auto;
+}
+
+.exercise-section {
+  display: grid;
+  gap: 15px;
+}
+
+.section-heading h2 {
+  margin: 0;
+}
+
+.section-heading p {
+  margin: 6px 0 0;
+}
+
+.add-exercise-row {
+  align-items: end;
+  display: flex;
+  gap: 10px;
+}
+
+.add-exercise-row label {
+  flex: 1;
+}
+
+.secondary-button,
+.primary-button,
+.cancel-button {
+  align-items: center;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 650;
+  justify-content: center;
+  min-height: 42px;
+  padding: 10px 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.secondary-button {
+  background: #e8eee9;
+  color: #263d2e;
+}
+
+.primary-button {
+  background: #17241f;
+  color: #fff;
+}
+
+.secondary-button:disabled,
+.primary-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.exercise-card {
+  display: grid;
+  gap: 17px;
+}
+
+.exercise-heading,
+.form-actions {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.exercise-heading h3 {
+  margin: 0;
+}
+
+.remove-button {
+  background: none;
+  border: 0;
+  color: #a13d35;
+  cursor: pointer;
+  font: inherit;
+}
+
+.target-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.target-grid input {
+  min-width: 0;
+}
+
+.notes-field input {
+  max-width: none;
+}
+
+.empty-exercises,
+.loading {
+  background: #fff;
+  border: 1px dashed #cbd6cc;
+  border-radius: 10px;
+  color: #66716b;
+  padding: 18px;
+}
+
+.form-actions {
+  justify-content: flex-end;
+  margin-top: 26px;
+}
+
+.cancel-button {
+  color: #405147;
+}
+
+.alert {
+  background: #fff0ef;
+  border-radius: 9px;
+  color: #873a33;
+  margin: 18px 0;
+  padding: 13px 15px;
+}
+
+.visually-hidden {
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+@media (max-width: 700px) {
+  .editor-header {
+    padding: 15px 18px;
+  }
+
+  .editor-content {
+    padding: 36px 18px 55px;
+  }
+
+  .target-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 430px) {
+  .add-exercise-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .form-actions {
+    align-items: stretch;
+  }
+}

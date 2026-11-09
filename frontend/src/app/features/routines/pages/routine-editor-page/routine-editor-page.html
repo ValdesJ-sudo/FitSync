@@ -1,0 +1,120 @@
+<main class="editor-page">
+  <header class="editor-header">
+    <a class="brand" routerLink="/routines"><span class="brand-mark">F</span><span>fitsync<span class="brand-dot">.</span></span></a>
+    <a routerLink="/routines">← Mis rutinas</a>
+  </header>
+
+  <section class="editor-content">
+    <p class="eyebrow">{{ editing ? 'AJUSTA TU PLAN' : 'PLANIFICA TU PROGRESO' }}</p>
+    <h1>{{ editing ? 'Editar rutina' : 'Crear rutina' }}</h1>
+    <p class="description">Los pesos se guardan en kg y se convierten según tus unidades.</p>
+
+    @if (error()) {
+      <div class="alert" role="alert">{{ error() }}</div>
+    }
+    @if (loading()) {
+      <p class="loading" role="status">Cargando rutina y catálogo…</p>
+    } @else {
+      <form (ngSubmit)="save()">
+        <section class="form-card">
+          <label>
+            <span>Nombre de la rutina</span>
+            <input
+              type="text"
+              name="routineName"
+              maxlength="120"
+              required
+              [ngModel]="name()"
+              (ngModelChange)="name.set($event)"
+            />
+          </label>
+          <label>
+            <span>Descripción <small>OPCIONAL</small></span>
+            <textarea
+              name="routineDescription"
+              maxlength="1000"
+              rows="3"
+              [ngModel]="description()"
+              (ngModelChange)="description.set($event)"
+            ></textarea>
+          </label>
+          <label class="archive-toggle">
+            <input
+              type="checkbox"
+              name="archived"
+              [ngModel]="archived()"
+              (ngModelChange)="archived.set($event)"
+            />
+            <span>Archivar rutina</span>
+          </label>
+        </section>
+
+        <section class="exercise-section">
+          <div class="section-heading">
+            <div>
+              <h2>Ejercicios</h2>
+              <p>Elige del catálogo disponible para tu cuenta y ajusta tus objetivos.</p>
+            </div>
+          </div>
+
+          <div class="add-exercise-row">
+            <label>
+              <span class="visually-hidden">Seleccionar ejercicio</span>
+              <select
+                name="selectedExercise"
+                [ngModel]="selectedExerciseId()"
+                (ngModelChange)="selectedExerciseId.set($event)"
+              >
+                <option value="">Selecciona un ejercicio</option>
+                @for (exercise of exercises(); track exercise.id) {
+                  <option [value]="exercise.id">{{ exercise.name }}</option>
+                }
+              </select>
+            </label>
+            <button type="button" class="secondary-button" [disabled]="!selectedExerciseId()" (click)="addExercise()">＋ Añadir</button>
+          </div>
+
+          @for (exercise of routineExercises(); track exercise.exercise_id; let index = $index) {
+            <article class="exercise-card">
+              <div class="exercise-heading">
+                <h3>{{ exercise.exercise_name }}</h3>
+                <button type="button" class="remove-button" [attr.aria-label]="'Quitar ' + exercise.exercise_name" (click)="removeExercise(index)">Quitar</button>
+              </div>
+              <div class="target-grid">
+                <label>
+                  <span>Series</span>
+                  <input type="number" min="1" max="100" [ngModel]="exercise.target_sets" [ngModelOptions]="{standalone: true}" (ngModelChange)="updateTarget(index, 'target_sets', $event)" />
+                </label>
+                <label>
+                  <span>Repeticiones</span>
+                  <input type="number" min="1" max="1000" [ngModel]="exercise.target_reps" [ngModelOptions]="{standalone: true}" (ngModelChange)="updateTarget(index, 'target_reps', $event)" />
+                </label>
+                <label>
+                  <span>Peso objetivo ({{ units.weightLabel(unitSystem()) }})</span>
+                  <input type="number" min="0" max="1000" step="0.5" [ngModel]="displayWeight(exercise)" [ngModelOptions]="{standalone: true}" (ngModelChange)="updateWeight(index, $event)" />
+                </label>
+                <label>
+                  <span>Descanso (segundos)</span>
+                  <input type="number" min="0" max="3600" [ngModel]="exercise.rest_seconds" [ngModelOptions]="{standalone: true}" (ngModelChange)="updateTarget(index, 'rest_seconds', $event)" />
+                </label>
+              </div>
+              <label class="notes-field">
+                <span>Nota del ejercicio</span>
+                <input type="text" maxlength="500" [ngModel]="exercise.notes ?? ''" [ngModelOptions]="{standalone: true}" (ngModelChange)="updateNotes(index, $event)" />
+              </label>
+            </article>
+          } @empty {
+            <p class="empty-exercises">Todavía no añadiste ejercicios. Puedes guardar la rutina y completarla más tarde.</p>
+          }
+        </section>
+
+        <div class="form-actions">
+          <a class="cancel-button" routerLink="/routines">Cancelar</a>
+          <button type="submit" class="primary-button" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear rutina' }}
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+</main>

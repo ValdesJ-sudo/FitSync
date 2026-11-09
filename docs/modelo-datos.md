@@ -37,9 +37,11 @@ La migración `20261101000000_profile_weight_phase1.sql` agrega `goal_weight_kg`
 - Persistir fechas de eventos como `timestamptz` UTC; `recorded_on` es una fecha elegida por el usuario y no debe desplazarse por zona horaria.
 - Cambiar la preferencia de unidades no debe reescribir valores canónicos.
 
-## Otras tablas y etapas
+## Rutinas y entrenamientos
 
-La migración inicial ya define `routines`, `routine_exercises`, `workout_sessions`, `workout_sets`, `body_measurements`, `goals`, gimnasios y consentimiento. La demo web aún no sincroniza entrenamientos; no agregar medidas corporales al MVP. Las tablas de alimentos, comidas y nutrientes aún no están diseñadas.
+`routines` y `routine_exercises` almacenan rutinas de cada usuario y los ejercicios ordenados, con objetivos opcionales de series, repeticiones, carga en kg, descanso y notas. La API ofrece operaciones autenticadas de lectura y escritura; el guardado de una rutina y el reemplazo de sus ejercicios se ejecutan atómicamente mediante `public.save_routine`. RLS limita la escritura al propietario y permite referenciar solo ejercicios visibles para esa cuenta. La lectura adicional por personal de gimnasio sigue condicionada por las políticas de consentimiento existentes.
+
+`workout_sessions` y `workout_sets` almacenan sesiones realizadas; el navegador conserva además una copia local para respaldo y sincronización. No agregar medidas corporales al MVP. Las tablas de alimentos, comidas y nutrientes aún no están diseñadas.
 
 ## Acceso desde el backend
 

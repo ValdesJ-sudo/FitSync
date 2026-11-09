@@ -1,0 +1,62 @@
+<main class="detail-page">
+  <header class="detail-header">
+    <a class="brand" routerLink="/routines"><span class="brand-mark">F</span><span>fitsync<span class="brand-dot">.</span></span></a>
+    <nav aria-label="Navegación de rutina">
+      <a routerLink="/routines">Mis rutinas</a>
+      <a routerLink="/app">Mi espacio</a>
+    </nav>
+  </header>
+
+  <section class="detail-content">
+    <a class="back-link" routerLink="/routines">← Volver a mis rutinas</a>
+    @if (loading()) {
+      <p class="loading" role="status">Cargando rutina…</p>
+    } @else if (error() && !routine()) {
+      <div class="alert" role="alert">{{ error() }}</div>
+    } @else if (routine(); as current) {
+      <div class="title-row">
+        <div>
+          <p class="eyebrow">{{ current.is_archived ? 'RUTINA ARCHIVADA' : 'TU PLAN DE ENTRENAMIENTO' }}</p>
+          <h1>{{ current.name }}</h1>
+          <p class="description">{{ current.description || 'Sin descripción' }}</p>
+          <p class="updated">Actualizada {{ current.updated_at | date:'mediumDate' }}</p>
+        </div>
+        <div class="actions">
+          <a class="secondary-button" [routerLink]="['/routines', current.id, 'edit']">Editar</a>
+          <button class="delete-button" type="button" [disabled]="deleting()" (click)="deleteRoutine()">
+            {{ deleting() ? 'Eliminando…' : 'Eliminar' }}
+          </button>
+        </div>
+      </div>
+
+      @if (error()) {
+        <div class="alert" role="alert">{{ error() }}</div>
+      }
+
+      <section class="exercise-list" aria-labelledby="exercise-heading">
+        <h2 id="exercise-heading">Ejercicios <span>{{ current.exercises.length }}</span></h2>
+        @for (exercise of current.exercises; track exercise.id; let index = $index) {
+          <article class="exercise-card">
+            <div class="exercise-number">{{ (index + 1).toString().padStart(2, '0') }}</div>
+            <div class="exercise-info">
+              <h3>{{ exercise.exercise_name }}</h3>
+              <p>
+                @if (exercise.target_sets !== null) { {{ exercise.target_sets }} series }
+                @if (exercise.target_reps !== null) { · {{ exercise.target_reps }} repeticiones }
+                @if (exercise.target_weight_kg !== null) {
+                  · {{ units.formatWeight(+exercise.target_weight_kg, unitSystem()) }}
+                }
+                @if (exercise.rest_seconds !== null) { · {{ exercise.rest_seconds }} s de descanso }
+              </p>
+              @if (exercise.notes) {
+                <small>{{ exercise.notes }}</small>
+              }
+            </div>
+          </article>
+        } @empty {
+          <p class="empty-state">Esta rutina todavía no tiene ejercicios.</p>
+        }
+      </section>
+    }
+  </section>
+</main>

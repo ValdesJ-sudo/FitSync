@@ -8,8 +8,9 @@ from app.core.config import Settings
 
 
 class SupabaseRequestError(Exception):
-    def __init__(self, status_code: int) -> None:
+    def __init__(self, status_code: int, error_code: str | None = None) -> None:
         self.status_code = status_code
+        self.error_code = error_code
         super().__init__(f"Supabase request failed with status {status_code}")
 
 
@@ -19,6 +20,12 @@ class SupabaseUnavailableError(Exception):
 
 class SupabaseGateway:
     """Use caller access tokens so Supabase RLS remains active."""
+
+    _routine_select = (
+        "id,name,description,is_archived,created_at,updated_at,"
+        "routine_exercises(id,exercise_id,position,target_sets,target_reps,"
+        "target_weight_kg,rest_seconds,notes,exercise:exercises(id,name))"
+    )
 
     def __init__(
         self,
@@ -151,6 +158,116 @@ class SupabaseGateway:
             },
         )
         return rows[0] if rows else None
+
+    async def list_exercises(
+        self,
+        access_token: str,
+    ) -> list[dict[str, Any]]:
+        return await self._request_json(
+            "GET",
+            "rest/v1/exercises",
+            access_token=access_token,
+            params={
+                "select": "id,name,muscle_group,equipment",
+                "order": "name.asc",
+                "limit": "500",
+            },
+        )
+
+    async def list_routines(
+        self,
+        access_token: str,
+        user_id: str,
+    ) -> list[dict[str, Any]]:
+        rows = await self._request_json(
+            "GET",
+            "rest/v1/routines",
+            access_token=access_token,
+            params={
+                "select": self._routine_select,
+                "user_id": f"eq.{user_id}",
+                "order": "updated_at.desc",
+            },
+        )
+        return [self._routine_response(row) for row in rows]
+
+    async def get_routine(
+        self,
+        access_token: str,
+        user_id: str,
+        routine_id: str,
+    ) -> dict[str, Any] | None:
+        rows = await self._request_json(
+            "GET",
+            "rest/v1/routines",
+            access_token=access_token,
+            params={
+                "select": self._routine_select,
+                "id": f"eq.{routine_id}",
+                "user_id": f"eq.{user_id}",
+                "limit": "1",
+            },
+        )
+        return self._routine_response(rows[0]) if rows else None
+
+    async def save_routine(
+        self,
+        access_token: str,
+        user_id: str,
+        routine_id: str | None,
+        routine: Mapping[str, Any],
+    ) -> dict[str, Any] | None:
+        result = await self._request_json(
+            "POST",
+            "rest/v1/rpc/save_routine",
+            access_token=access_token,
+            json={
+                "p_routine_id": routine_id,
+                "p_name": routine["name"],
+                "p_description": routine.get("description"),
+                "p_is_archived": routine.get("is_archived", False),
+                "p_exercises": routine.get("exercises", []),
+            },
+        )
+        if not result:
+            return None
+        saved_id = str(result)
+        return await self.get_routine(access_token, user_id, saved_id)
+
+    async def delete_routine(
+        self,
+        access_token: str,
+        user_id: str,
+        routine_id: str,
+    ) -> bool:
+        rows = await self._request_json(
+            "DELETE",
+            "rest/v1/routines",
+            access_token=access_token,
+            params={
+                "id": f"eq.{routine_id}",
+                "user_id": f"eq.{user_id}",
+            },
+            headers={"Prefer": "return=representation"},
+        )
+        return bool(rows)
+
+    @staticmethod
+    def _routine_response(row: Mapping[str, Any]) -> dict[str, Any]:
+        routine_exercises = row.get("routine_exercises") or []
+        exercises = [
+            {
+                **exercise,
+                "exercise_name": (
+                    (exercise.get("exercise") or {}).get("name", "Ejercicio")
+                ),
+            }
+            for exercise in routine_exercises
+        ]
+        return {
+            **row,
+            "exercises": sorted(exercises, key=lambda exercise: exercise["position"]),
+        }
 
     async def list_workout_sessions(
         self,
@@ -422,5 +539,12 @@ class SupabaseGateway:
             raise SupabaseUnavailableError from error
 
         if response.is_error:
-            raise SupabaseRequestError(response.status_code)
+            error_code: str | None = None
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, dict) and isinstance(body.get("code"), str):
+                error_code = body["code"]
+            raise SupabaseRequestError(response.status_code, error_code)
         return response
