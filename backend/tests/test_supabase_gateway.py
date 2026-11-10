@@ -145,6 +145,80 @@ async def test_save_routine_uses_atomic_rpc_and_reads_saved_routine() -> None:
 
 
 @pytest.mark.asyncio
+async def test_save_meal_uses_atomic_rpc_and_calculates_macros_from_grams() -> None:
+    requests: list[httpx.Request] = []
+    meal_id = "meal-id"
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/rest/v1/rpc/save_meal":
+            return httpx.Response(200, json=meal_id)
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "id": meal_id,
+                    "name": "Desayuno",
+                    "consumed_at": "2026-11-10T12:00:00Z",
+                    "meal_items": [
+                        {
+                            "id": "meal-item-id",
+                            "quantity_g": "50",
+                            "food": {
+                                "id": "food-id",
+                                "name": "Avena",
+                                "calories_per_100g": "380",
+                                "protein_g_per_100g": "13",
+                                "carbohydrates_g_per_100g": "68",
+                                "fat_g_per_100g": "7",
+                            },
+                        }
+                    ],
+                }
+            ],
+        )
+
+    client = httpx.AsyncClient(
+        base_url="https://fitsync-test.supabase.co/",
+        transport=httpx.MockTransport(respond),
+    )
+    gateway = SupabaseGateway(
+        Settings(
+            supabase_url="https://fitsync-test.supabase.co",
+            supabase_anon_key="test-anon-key",
+        ),
+        client=client,
+    )
+    try:
+        saved = await gateway.save_meal(
+            "user-access-token",
+            "current-user",
+            {
+                "name": "Desayuno",
+                "consumed_at": "2026-11-10T12:00:00Z",
+                "items": [{"food_id": "food-id", "quantity_g": "50"}],
+            },
+        )
+    finally:
+        await client.aclose()
+
+    assert saved is not None
+    assert saved["calories"] == 190
+    assert saved["protein_g"] == 6.5
+    assert saved["carbohydrates_g"] == 34
+    assert saved["fat_g"] == 3.5
+    assert [request.url.path for request in requests] == [
+        "/rest/v1/rpc/save_meal",
+        "/rest/v1/meals",
+    ]
+    assert all(
+        request.headers["authorization"] == "Bearer user-access-token"
+        for request in requests
+    )
+    assert requests[1].url.params["user_id"] == "eq.current-user"
+
+
+@pytest.mark.asyncio
 async def test_supabase_error_code_is_available_for_safe_api_error_mapping() -> None:
     client = httpx.AsyncClient(
         base_url="https://fitsync-test.supabase.co/",

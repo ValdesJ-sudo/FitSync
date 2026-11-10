@@ -3,6 +3,8 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProfileService } from '../../../../core/profile/profile.service';
 import { UnitSystem, UnitsService } from '../../../../core/units/units.service';
+import { WorkoutStorageService } from '../../../../core/workout/workout-storage.service';
+import { WorkoutExercise } from '../../../../core/workout/workout.models';
 import { Routine, RoutinesService } from '../../routines.service';
 
 @Component({
@@ -17,6 +19,7 @@ export class RoutineDetailPage implements OnInit {
   private readonly router = inject(Router);
   private readonly routinesService = inject(RoutinesService);
   private readonly profiles = inject(ProfileService);
+  readonly workouts = inject(WorkoutStorageService);
 
   readonly units = inject(UnitsService);
   readonly routineId = this.route.snapshot.paramMap.get('routineId') ?? '';
@@ -24,7 +27,9 @@ export class RoutineDetailPage implements OnInit {
   readonly unitSystem = signal<UnitSystem>('metric');
   readonly loading = signal(true);
   readonly deleting = signal(false);
+  readonly starting = signal(false);
   readonly error = signal<string | null>(null);
+  readonly notice = signal<string | null>(null);
 
   async ngOnInit(): Promise<void> {
     try {
@@ -57,5 +62,38 @@ export class RoutineDetailPage implements OnInit {
     } finally {
       this.deleting.set(false);
     }
+  }
+
+  async startWorkout(): Promise<void> {
+    const routine = this.routine();
+    if (!routine || this.workouts.activeWorkout()) {
+      this.notice.set('Ya tienes un entrenamiento activo. Termínalo o descártalo antes de iniciar otro.');
+      return;
+    }
+
+    this.starting.set(true);
+    this.notice.set(null);
+    const exercises: WorkoutExercise[] = routine.exercises.map((exercise) => ({
+      id: exercise.id,
+      exerciseId: exercise.exercise_id,
+      name: exercise.exercise_name,
+      sets: Array.from({ length: exercise.target_sets ?? 1 }, (_set, index) => ({
+        id: `${exercise.id}-set-${index + 1}`,
+        reps: exercise.target_reps,
+        weightKg: exercise.target_weight_kg === null
+          ? null
+          : Number(exercise.target_weight_kg),
+      })),
+    }));
+
+    if (this.workouts.startWorkout(routine.name, exercises, routine.id)) {
+      await this.router.navigate(['/app']);
+    } else {
+      this.notice.set(
+        this.workouts.storageError() ??
+          'Ya tienes un entrenamiento activo. Termínalo o descártalo antes de iniciar otro.',
+      );
+    }
+    this.starting.set(false);
   }
 }

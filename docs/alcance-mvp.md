@@ -2,7 +2,7 @@
 
 ## Implementación iniciada
 
-La base de cuenta/perfil está implementada: registro e inicio de sesión, preferencias de unidades, objetivo y registros de peso, y campo de gimnasio privado. El entrenamiento de `/app` carga el historial de la cuenta y sincroniza sesiones activas y finalizadas cuando hay sesión; conserva un respaldo local y permite resolver conflictos. Las rutinas tienen persistencia remota por cuenta y operaciones de listar, crear, editar, archivar y eliminar; falta validarlas contra un proyecto Supabase real. Nutrición todavía no está implementada.
+La base de cuenta/perfil está implementada: registro e inicio de sesión, preferencias de unidades, objetivo y registros de peso, y campo de gimnasio privado. El entrenamiento de `/app` carga el historial de la cuenta y sincroniza sesiones activas y finalizadas cuando hay sesión; conserva un respaldo local y permite resolver conflictos. Las rutinas tienen persistencia remota por cuenta y operaciones de listar, crear, editar, archivar y eliminar; se puede iniciar una sesión desde una rutina con sus ejercicios y objetivos precargados. Nutrición permite crear alimentos personales con datos por 100 g, registrar comidas y consultar sus calorías y macros. Estos flujos aún deben validarse contra un proyecto Supabase real. La integración con un catálogo externo no está incluida en esta etapa.
 
 ## Objetivo
 
@@ -32,9 +32,11 @@ Permitir que una persona gestione sus entrenamientos y alimentación, consulte s
 
 ### Nutrición
 
-- Registrar comidas y alimentos por cantidad/peso.
+- Crear alimentos personales con calorías, proteína, carbohidratos y grasas por 100 g.
+- Registrar comidas con uno o más alimentos y su cantidad/peso.
 - Mostrar calorías, proteína, carbohidratos y grasas.
-- Permitir tanto seleccionar alimentos de un catálogo como introducirlos manualmente con sus valores nutricionales.
+- Seleccionar alimentos del catálogo personal o introducirlos manualmente con sus valores nutricionales.
+- Convertir cantidades entre g y oz en la interfaz, guardándolas en g.
 - Dejar los micronutrientes para una mejora posterior.
 
 ## Unidades y datos
@@ -66,8 +68,8 @@ Permitir que una persona gestione sus entrenamientos y alimentación, consulte s
 
 ## Decisiones pendientes antes de implementar nutrición
 
-- Elegir y validar la fuente del catálogo de alimentos, su licencia, idioma, cobertura y política de actualización. Hasta entonces, no acoplar la aplicación a un proveedor específico.
-- Definir qué información mínima se exige al crear un alimento manual y cómo se evita duplicar entradas del catálogo.
+- Si se incorpora un catálogo externo, elegir su fuente y validar licencia, idioma, cobertura y política de actualización. La primera etapa usa un catálogo personal manual, sin acoplarse a un proveedor.
+- Los alimentos manuales requieren nombre único por cuenta y valores nutricionales por 100 g.
 - Definir si los registros de peso son manuales y con qué frecuencia se mostrarán en el gráfico de progreso.
 
 ## Entrega incremental sugerida

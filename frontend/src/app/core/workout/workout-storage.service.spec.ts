@@ -68,6 +68,50 @@ describe('WorkoutStorageService', () => {
     expect(reloadedService.sessions()).toEqual(service.sessions());
   });
 
+  it('starts a workout from a routine with planned exercise targets', () => {
+    const routine = {
+      id: 'routine-id',
+      name: 'Día de pecho',
+      exerciseId: 'bench-id',
+      exerciseName: 'Press de banca',
+    };
+
+    expect(
+      service.startWorkout(
+        routine.name,
+        [
+          {
+            id: 'routine-exercise-id',
+            exerciseId: routine.exerciseId,
+            name: routine.exerciseName,
+            sets: [
+              { id: 'set-1', reps: 8, weightKg: 42.5 },
+              { id: 'set-2', reps: 8, weightKg: 42.5 },
+            ],
+          },
+        ],
+        routine.id,
+      ),
+    ).toBe(true);
+
+    expect(service.activeWorkout()).toMatchObject({
+      name: routine.name,
+      routineId: routine.id,
+      exercises: [
+        {
+          exerciseId: routine.exerciseId,
+          name: routine.exerciseName,
+          sets: [
+            { reps: 8, weightKg: 42.5 },
+            { reps: 8, weightKg: 42.5 },
+          ],
+        },
+      ],
+    });
+    expect(service.startWorkout('Otro entrenamiento')).toBe(false);
+    expect(service.activeWorkout()?.routineId).toBe(routine.id);
+  });
+
   it('reports malformed saved data and allows the user to clear it', () => {
     localStorage.setItem('fitsync.workouts.v1', '{invalid');
     TestBed.resetTestingModule();

@@ -19,6 +19,13 @@ export const routes: Routes = [
     loadChildren: () =>
       import('./features/routines/routines.routes').then((module) => module.routinesRoutes),
   },
+  {
+    path: 'nutrition',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/nutrition/nutrition-page').then((module) => module.NutritionPage),
+    title: 'Nutrición — FitSync',
+  },
   { path: 'login', component: LoginPage, canActivate: [guestGuard], title: 'Iniciar sesión — FitSync' },
   { path: 'register', component: RegisterPage, canActivate: [guestGuard], title: 'Crear cuenta — FitSync' },
   { path: 'profile', component: ProfilePage, canActivate: [authGuard], title: 'Mi perfil — FitSync' },

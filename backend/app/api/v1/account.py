@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -22,6 +23,10 @@ from app.schemas.account import (
     AuthStateResponse,
     AuthenticatedUserResponse,
     ExerciseCatalogResponse,
+    FoodCreateRequest,
+    FoodResponse,
+    MealCreateRequest,
+    MealResponse,
     ProfileResponse,
     ProfileUpdateRequest,
     RoutineResponse,
@@ -66,7 +71,7 @@ async def sign_up(
     except SupabaseUnavailableError as error:
         raise _supabase_unavailable() from error
 
-    user = _public_user(auth_result.get("user"))
+    user = _public_user(auth_result.get("user") or auth_result)
     authenticated = _has_session(auth_result)
     if user is None:
         raise _supabase_unavailable()
@@ -271,6 +276,134 @@ async def create_weight_entry(
     return WeightEntryResponse.model_validate(entry)
 
 
+@router.get("/account/foods", response_model=list[FoodResponse])
+async def list_foods(
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> list[FoodResponse]:
+    try:
+        rows = await gateway.list_foods(user.access_token)
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    return [FoodResponse.model_validate(row) for row in rows]
+
+
+@router.post(
+    "/account/foods",
+    response_model=FoodResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_same_origin)],
+)
+async def create_food(
+    body: FoodCreateRequest,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> FoodResponse:
+    try:
+        food = await gateway.create_food(
+            user.access_token,
+            str(user.id),
+            body.model_dump(mode="json"),
+        )
+    except SupabaseRequestError as error:
+        if error.error_code == "23505":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ya tienes un alimento con ese nombre.",
+            ) from error
+        raise _supabase_unavailable() from error
+    except SupabaseUnavailableError as error:
+        raise _supabase_unavailable() from error
+    if food is None:
+        raise _supabase_unavailable()
+    return FoodResponse.model_validate(food)
+
+
+@router.get("/account/meals", response_model=list[MealResponse])
+async def list_meals(
+    from_at: datetime,
+    to_at: datetime,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> list[MealResponse]:
+    if from_at.utcoffset() is None or to_at.utcoffset() is None or to_at <= from_at:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Indica un intervalo de fechas válido con zona horaria.",
+        )
+    if (to_at - from_at).total_seconds() > 31 * 24 * 60 * 60:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="El intervalo no puede superar 31 días.",
+        )
+    try:
+        rows = await gateway.list_meals(
+            user.access_token,
+            str(user.id),
+            from_at.isoformat(),
+            to_at.isoformat(),
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    return [MealResponse.model_validate(row) for row in rows]
+
+
+@router.post(
+    "/account/meals",
+    response_model=MealResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_same_origin)],
+)
+async def create_meal(
+    body: MealCreateRequest,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> MealResponse:
+    try:
+        meal = await gateway.save_meal(
+            user.access_token,
+            str(user.id),
+            body.model_dump(mode="json"),
+        )
+    except SupabaseRequestError as error:
+        if error.error_code == "42501":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Uno de los alimentos seleccionados no está disponible.",
+            ) from error
+        raise _supabase_unavailable() from error
+    except SupabaseUnavailableError as error:
+        raise _supabase_unavailable() from error
+    if meal is None:
+        raise _supabase_unavailable()
+    return MealResponse.model_validate(meal)
+
+
+@router.delete(
+    "/account/meals/{meal_id}",
+    dependencies=[Depends(require_same_origin)],
+)
+async def delete_meal(
+    meal_id: UUID,
+    user: CurrentUser,
+    gateway: SupabaseDependency,
+) -> dict[str, bool]:
+    try:
+        deleted = await gateway.delete_meal(
+            user.access_token,
+            str(user.id),
+            str(meal_id),
+        )
+    except (SupabaseRequestError, SupabaseUnavailableError) as error:
+        raise _supabase_unavailable() from error
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró esta comida.",
+        )
+    return {"deleted": True}
+
+
 @router.get(
     "/account/exercises",
     response_model=list[ExerciseCatalogResponse],
@@ -453,6 +586,7 @@ async def create_workout(
                 "started_at": body.started_at,
                 "ended_at": body.ended_at,
                 "notes": body.notes,
+                "routine_id": str(body.routine_id) if body.routine_id else None,
                 "exercises": [exercise.model_dump(mode="python") for exercise in body.exercises],
             },
         )
@@ -484,6 +618,7 @@ async def sync_workout(
                 "started_at": body.started_at,
                 "ended_at": body.ended_at,
                 "notes": body.notes,
+                "routine_id": str(body.routine_id) if body.routine_id else None,
                 "exercises": [exercise.model_dump(mode="python") for exercise in body.exercises],
             },
         )
@@ -557,9 +692,11 @@ def _workout_response(
             "started_at": body.started_at,
             "ended_at": body.ended_at,
             "notes": body.notes,
+            "routine_id": body.routine_id,
             "exercises": [
                 {
                     "id": exercise.id or uuid4(),
+                    "exercise_id": exercise.exercise_id,
                     "name": exercise.name,
                     "sets": [
                         {

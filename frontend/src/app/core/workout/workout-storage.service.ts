@@ -36,6 +36,7 @@ function isWorkoutExercise(value: unknown): value is WorkoutExercise {
 
   return (
     typeof value['id'] === 'string' &&
+    (value['exerciseId'] === undefined || typeof value['exerciseId'] === 'string') &&
     typeof value['name'] === 'string' &&
     Array.isArray(value['sets']) &&
     value['sets'].every(isWorkoutSet)
@@ -52,6 +53,7 @@ function isWorkoutSession(value: unknown): value is WorkoutSession {
     typeof value['name'] === 'string' &&
     typeof value['startedAt'] === 'string' &&
     (value['endedAt'] === null || typeof value['endedAt'] === 'string') &&
+    (value['routineId'] === undefined || value['routineId'] === null || typeof value['routineId'] === 'string') &&
     typeof value['notes'] === 'string' &&
     Array.isArray(value['exercises']) &&
     value['exercises'].every(isWorkoutExercise)
@@ -90,6 +92,9 @@ function normalizeWorkoutApiSession(value: unknown): WorkoutSession | null {
   const name = typeof value['name'] === 'string' ? value['name'] : null;
   const startedAt = typeof value['started_at'] === 'string' ? value['started_at'] : null;
   const endedAt = value['ended_at'] === null || typeof value['ended_at'] === 'string' ? value['ended_at'] : null;
+  const routineId = value['routine_id'] === null || typeof value['routine_id'] === 'string'
+    ? value['routine_id']
+    : null;
   const notes = typeof value['notes'] === 'string' ? value['notes'] : '';
   const exercises = Array.isArray(value['exercises']) ? value['exercises'] : [];
 
@@ -102,6 +107,7 @@ function normalizeWorkoutApiSession(value: unknown): WorkoutSession | null {
     name,
     startedAt,
     endedAt: endedAt ?? null,
+    routineId,
     notes,
     syncStatus: 'synced',
     exercises: exercises.flatMap((exercise) => {
@@ -112,6 +118,9 @@ function normalizeWorkoutApiSession(value: unknown): WorkoutSession | null {
       return [
         {
           id: typeof exercise['id'] === 'string' ? exercise['id'] : createId(),
+          exerciseId: typeof exercise['exercise_id'] === 'string'
+            ? exercise['exercise_id']
+            : typeof exercise['id'] === 'string' ? exercise['id'] : undefined,
           name: exercise['name'],
           sets: sets.flatMap((set) => {
             if (!isRecord(set)) {
@@ -147,6 +156,7 @@ function sameWorkoutContent(left: WorkoutSession, right: WorkoutSession): boolea
   return (
     left.name === right.name &&
     left.notes === right.notes &&
+    (left.routineId ?? null) === (right.routineId ?? null) &&
     sameDate(left.startedAt, right.startedAt) &&
     sameDate(left.endedAt, right.endedAt) &&
     left.exercises.length === right.exercises.length &&
@@ -154,6 +164,11 @@ function sameWorkoutContent(left: WorkoutSession, right: WorkoutSession): boolea
       const other = right.exercises[index];
       return (
         exercise.name === other?.name &&
+        (
+          exercise.exerciseId === undefined ||
+          other?.exerciseId === undefined ||
+          exercise.exerciseId === other.exerciseId
+        ) &&
         exercise.sets.length === other.sets.length &&
         exercise.sets.every((set, setIndex) => {
           const otherSet = other.sets[setIndex];
@@ -207,7 +222,14 @@ export class WorkoutStorageService {
     }
   }
 
-  startWorkout(name: string): void {
+  startWorkout(
+    name: string,
+    exercises: WorkoutExercise[] = [],
+    routineId: string | null = null,
+  ): boolean {
+    if (this.activeWorkoutState()) {
+      return false;
+    }
     const now = new Date();
     const formattedDate = new Intl.DateTimeFormat('es', {
       day: 'numeric',
@@ -218,13 +240,18 @@ export class WorkoutStorageService {
       name: name.trim() || `Entrenamiento del ${formattedDate}`,
       startedAt: now.toISOString(),
       endedAt: null,
+      routineId,
       notes: '',
-      exercises: [],
+      exercises,
       syncStatus: 'pending',
     };
 
     this.commit(workout, this.sessionsState());
+    if (this.activeWorkoutState()?.id !== workout.id) {
+      return false;
+    }
     void this.syncActiveWorkoutToAccount();
+    return true;
   }
 
   renameActiveWorkout(name: string): void {
@@ -539,12 +566,13 @@ export class WorkoutStorageService {
       name: workout.name,
       started_at: workout.startedAt,
       ended_at: workout.endedAt,
+      routine_id: workout.routineId ?? null,
       notes: workout.notes,
       exercises: workout.exercises.map((exercise) => ({
         id: exercise.id,
+        exercise_id: exercise.exerciseId ?? null,
         name: exercise.name,
         sets: exercise.sets.map((set) => ({
-          id: set.id,
           reps: set.reps,
           weight_kg: set.weightKg,
         })),

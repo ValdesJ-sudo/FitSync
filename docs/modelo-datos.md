@@ -41,7 +41,17 @@ La migración `20261101000000_profile_weight_phase1.sql` agrega `goal_weight_kg`
 
 `routines` y `routine_exercises` almacenan rutinas de cada usuario y los ejercicios ordenados, con objetivos opcionales de series, repeticiones, carga en kg, descanso y notas. La API ofrece operaciones autenticadas de lectura y escritura; el guardado de una rutina y el reemplazo de sus ejercicios se ejecutan atómicamente mediante `public.save_routine`. RLS limita la escritura al propietario y permite referenciar solo ejercicios visibles para esa cuenta. La lectura adicional por personal de gimnasio sigue condicionada por las políticas de consentimiento existentes.
 
-`workout_sessions` y `workout_sets` almacenan sesiones realizadas; el navegador conserva además una copia local para respaldo y sincronización. No agregar medidas corporales al MVP. Las tablas de alimentos, comidas y nutrientes aún no están diseñadas.
+Al iniciar desde una rutina, `workout_sessions.routine_id` conserva la relación y los ejercicios precargados conservan su `exercise_id`; las series iniciales usan los objetivos de la rutina. Las políticas RLS exigen que la rutina y los ejercicios referenciados sean visibles para el usuario.
+
+`workout_sessions` y `workout_sets` almacenan sesiones realizadas; el navegador conserva además una copia local para respaldo y sincronización.
+
+## Nutrición
+
+`user_foods` almacena el catálogo personal por cuenta: nombre único por usuario y calorías, proteína, carbohidratos y grasas por 100 g. No se consulta un proveedor externo en esta etapa.
+
+`meals` almacena el nombre y la fecha UTC de cada comida; `meal_items` relaciona los alimentos con la cantidad consumida en gramos. `public.save_meal` guarda la comida y sus elementos de forma atómica. La API calcula calorías y macros multiplicando los valores por 100 g por la cantidad/100; los valores calculados se devuelven en la respuesta y no se duplican en tablas. RLS limita alimentos, comidas y elementos a la cuenta propietaria e impide usar alimentos de otra cuenta.
+
+La interfaz convierte entre g y oz según la preferencia del usuario; la base de datos conserva g. No agregar medidas corporales adicionales al MVP.
 
 ## Acceso desde el backend
 

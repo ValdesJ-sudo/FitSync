@@ -27,6 +27,10 @@ class FakeSupabaseGateway:
             "locale": "es",
         }
         self.entries: list[dict[str, Any]] = []
+        self.foods: list[dict[str, Any]] = []
+        self.food_owners: dict[str, str] = {}
+        self.meals: list[dict[str, Any]] = []
+        self.meal_owners: dict[str, str] = {}
         self.workouts: list[dict[str, Any]] = []
         self.routines: dict[str, dict[str, Any]] = {}
         self.routine_owners: dict[str, str] = {}
@@ -41,8 +45,10 @@ class FakeSupabaseGateway:
         ]
         self.last_user_id: str | None = None
         self.last_access_token: str | None = None
+        self.last_workout: dict[str, Any] | None = None
         self.last_auth_payload: tuple[str, str] | None = None
         self.invalid_access_tokens: set[str] = set()
+        self.signup_requires_confirmation = False
 
     async def sign_up(
         self,
@@ -51,6 +57,12 @@ class FakeSupabaseGateway:
         display_name: str,
     ) -> dict[str, Any]:
         self.last_auth_payload = (email, password)
+        if self.signup_requires_confirmation:
+            return {
+                "id": str(USER_ID),
+                "email": email,
+                "display_name": display_name,
+            }
         return {
             "access_token": "access",
             "refresh_token": "refresh",
@@ -129,6 +141,96 @@ class FakeSupabaseGateway:
         }
         self.entries.insert(0, entry)
         return entry
+
+    async def list_foods(self, access_token: str) -> list[dict[str, Any]]:
+        self.last_access_token = access_token
+        return [
+            food for food in self.foods
+            if self.food_owners[food["id"]] == str(USER_ID)
+        ]
+
+    async def create_food(
+        self,
+        access_token: str,
+        user_id: str,
+        food: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        created = {"id": str(uuid4()), **food}
+        self.foods.append(created)
+        self.food_owners[created["id"]] = user_id
+        return created
+
+    async def list_meals(
+        self,
+        access_token: str,
+        user_id: str,
+        from_at: str,
+        to_at: str,
+    ) -> list[dict[str, Any]]:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        return [
+            meal for meal in self.meals
+            if self.meal_owners[meal["id"]] == user_id
+        ]
+
+    async def save_meal(
+        self,
+        access_token: str,
+        user_id: str,
+        meal: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        items = []
+        totals = {
+            "calories": 0.0,
+            "protein_g": 0.0,
+            "carbohydrates_g": 0.0,
+            "fat_g": 0.0,
+        }
+        for item in meal["items"]:
+            food = next(
+                item_food for item_food in self.foods
+                if item_food["id"] == item["food_id"]
+            )
+            quantity_g = float(item["quantity_g"])
+            factor = quantity_g / 100
+            totals["calories"] += float(food["calories_per_100g"]) * factor
+            totals["protein_g"] += float(food["protein_g_per_100g"]) * factor
+            totals["carbohydrates_g"] += float(food["carbohydrates_g_per_100g"]) * factor
+            totals["fat_g"] += float(food["fat_g_per_100g"]) * factor
+            items.append({
+                "id": str(uuid4()),
+                "food": food,
+                "quantity_g": item["quantity_g"],
+            })
+        created = {
+            "id": str(uuid4()),
+            "name": meal["name"],
+            "consumed_at": meal["consumed_at"],
+            "items": items,
+            **totals,
+        }
+        self.meals.append(created)
+        self.meal_owners[created["id"]] = user_id
+        return created
+
+    async def delete_meal(
+        self,
+        access_token: str,
+        user_id: str,
+        meal_id: str,
+    ) -> bool:
+        self.last_access_token = access_token
+        self.last_user_id = user_id
+        if self.meal_owners.get(meal_id) != user_id:
+            return False
+        self.meals = [meal for meal in self.meals if meal["id"] != meal_id]
+        del self.meal_owners[meal_id]
+        return True
 
     async def list_exercises(self, access_token: str) -> list[dict[str, Any]]:
         self.last_access_token = access_token
@@ -238,6 +340,7 @@ class FakeSupabaseGateway:
     ) -> dict[str, Any] | None:
         self.last_access_token = access_token
         self.last_user_id = user_id
+        self.last_workout = session
         exercises = []
         for exercise in session.get("exercises", []):
             sets = []
@@ -258,6 +361,7 @@ class FakeSupabaseGateway:
             "started_at": session["started_at"],
             "ended_at": session.get("ended_at"),
             "notes": session.get("notes", ""),
+            "routine_id": session.get("routine_id"),
             "exercises": exercises,
         }
         self.workouts = [
@@ -387,6 +491,30 @@ def test_signup_sets_httponly_session_cookies_and_never_returns_tokens(
     assert "httponly" in response.headers["set-cookie"].lower()
 
 
+def test_signup_with_email_confirmation_user_response_does_not_create_a_session(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+    gateway.signup_requires_confirmation = True
+
+    response = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "email": "ada@example.com",
+            "password": "correct-horse",
+            "display_name": "Ada",
+        },
+        headers={"Origin": APP_ORIGIN},
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {
+        "authenticated": False,
+        "user": {"id": str(USER_ID), "email": "ada@example.com"},
+    }
+    assert "set-cookie" not in response.headers
+
+
 def test_login_sets_httponly_session_cookies_and_never_returns_tokens(
     api_client: tuple[TestClient, FakeSupabaseGateway],
 ) -> None:
@@ -492,6 +620,85 @@ def test_invalid_weight_is_rejected_before_database_access(
     assert gateway.last_user_id is None
 
 
+def test_food_and_meal_records_are_scoped_to_the_authenticated_user(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+    headers = {"Origin": APP_ORIGIN}
+    food_response = client.post(
+        "/api/v1/account/foods",
+        headers=headers,
+        json={
+            "name": "Avena",
+            "calories_per_100g": 380,
+            "protein_g_per_100g": 13,
+            "carbohydrates_g_per_100g": 68,
+            "fat_g_per_100g": 7,
+        },
+    )
+
+    assert food_response.status_code == 201
+    food_id = food_response.json()["id"]
+    assert gateway.last_user_id == str(USER_ID)
+    assert gateway.last_access_token == "user-access-token"
+    assert client.get("/api/v1/account/foods").json()[0]["id"] == food_id
+
+    meal_response = client.post(
+        "/api/v1/account/meals",
+        headers=headers,
+        json={
+            "name": "Desayuno",
+            "consumed_at": "2026-11-10T12:00:00-03:00",
+            "items": [{"food_id": food_id, "quantity_g": 50}],
+        },
+    )
+
+    assert meal_response.status_code == 201
+    assert meal_response.json()["consumed_at"] == "2026-11-10T15:00:00Z"
+    assert meal_response.json()["calories"] == 190.0
+    assert meal_response.json()["protein_g"] == 6.5
+    assert gateway.last_user_id == str(USER_ID)
+    assert gateway.last_workout is None
+
+    meals_response = client.get(
+        "/api/v1/account/meals",
+        params={
+            "from_at": "2026-11-10T03:00:00Z",
+            "to_at": "2026-11-11T03:00:00Z",
+        },
+    )
+    assert meals_response.status_code == 200
+    assert meals_response.json()[0]["id"] == meal_response.json()["id"]
+
+    delete_response = client.delete(
+        f"/api/v1/account/meals/{meal_response.json()['id']}",
+        headers=headers,
+    )
+    assert delete_response.status_code == 200
+    assert delete_response.json() == {"deleted": True}
+
+
+def test_food_creation_rejects_client_supplied_owner_and_invalid_macros(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+    response = client.post(
+        "/api/v1/account/foods",
+        headers={"Origin": APP_ORIGIN},
+        json={
+            "name": "Alimento",
+            "calories_per_100g": 10,
+            "protein_g_per_100g": 101,
+            "carbohydrates_g_per_100g": 0,
+            "fat_g_per_100g": 0,
+            "user_id": str(OTHER_USER_ID),
+        },
+    )
+
+    assert response.status_code == 422
+    assert gateway.foods == []
+
+
 def test_workout_session_is_saved_for_authenticated_user(
     api_client: tuple[TestClient, FakeSupabaseGateway],
 ) -> None:
@@ -524,6 +731,41 @@ def test_workout_session_is_saved_for_authenticated_user(
     assert history.status_code == 200
     assert history.json()[0]["id"] == response.json()["id"]
     assert history.json()[0]["exercises"][0]["name"] == "Press de banca"
+
+
+def test_workout_started_from_routine_keeps_routine_and_exercise_references(
+    api_client: tuple[TestClient, FakeSupabaseGateway],
+) -> None:
+    client, gateway = api_client
+    routine_id = str(uuid4())
+    exercise_id = gateway.exercise_catalog[0]["id"]
+
+    response = client.post(
+        "/api/v1/account/workouts/sync",
+        headers={"Origin": APP_ORIGIN},
+        json={
+            "id": str(uuid4()),
+            "name": "Día de pecho",
+            "started_at": "2026-11-10T12:00:00Z",
+            "ended_at": None,
+            "routine_id": routine_id,
+            "notes": "",
+            "exercises": [
+                {
+                    "exercise_id": exercise_id,
+                    "name": "Press de banca",
+                    "sets": [{"reps": 8, "weight_kg": 42.5}],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["routine_id"] == routine_id
+    assert response.json()["exercises"][0]["exercise_id"] == exercise_id
+    assert gateway.last_workout is not None
+    assert gateway.last_workout["routine_id"] == routine_id
+    assert str(gateway.last_workout["exercises"][0]["exercise_id"]) == exercise_id
 
 
 def test_active_workout_without_exercises_can_sync(

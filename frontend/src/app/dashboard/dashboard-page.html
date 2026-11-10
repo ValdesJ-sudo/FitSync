@@ -21,6 +21,7 @@
       <button (click)="view.set('history'); showExercisePicker.set(false); mobileMenuOpen.set(false)">Historial</button>
       <a routerLink="/profile" (click)="mobileMenuOpen.set(false)">Mi perfil</a>
       <a routerLink="/routines" (click)="mobileMenuOpen.set(false)">Mis rutinas</a>
+      <a routerLink="/nutrition" (click)="mobileMenuOpen.set(false)">Nutrición</a>
       @if (activeWorkout()) {
         <button (click)="showExercisePicker.set(false); mobileMenuOpen.set(false)">Sesión activa</button>
       }
@@ -62,6 +63,9 @@
       </button>
       <a class="nav-link" routerLink="/routines">
         <span class="nav-icon">▤</span> Mis rutinas
+      </a>
+      <a class="nav-link" routerLink="/nutrition">
+        <span class="nav-icon">◉</span> Nutrición
       </a>
     </nav>
 

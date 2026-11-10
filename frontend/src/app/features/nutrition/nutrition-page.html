@@ -1,0 +1,180 @@
+<main class="nutrition-page">
+  <header class="nutrition-header">
+    <a class="brand" routerLink="/app"><span class="brand-mark">F</span><span>fitsync<span class="brand-dot">.</span></span></a>
+    <nav aria-label="Navegación">
+      <a routerLink="/app">Mi espacio</a>
+      <a routerLink="/routines">Mis rutinas</a>
+      <a routerLink="/profile">Mi perfil</a>
+    </nav>
+  </header>
+
+  <section class="nutrition-content">
+    <a class="back-link" routerLink="/app">← Volver a mi espacio</a>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">REGISTRO PERSONAL</p>
+        <h1>Nutrición</h1>
+        <p class="subtitle">Registra alimentos pesados y consulta calorías y macronutrientes.</p>
+      </div>
+      <label class="date-field">
+        <span>Día</span>
+        <input type="date" [ngModel]="selectedDate()" (ngModelChange)="selectedDate.set($event); loadMeals()" />
+      </label>
+    </div>
+
+    @if (error()) {
+      <div class="message error" role="alert">{{ error() }}</div>
+    }
+    @if (notice()) {
+      <div class="message success" role="status">{{ notice() }}</div>
+    }
+
+    @if (loading()) {
+      <p class="loading" role="status">Cargando tu registro…</p>
+    } @else {
+      <section class="daily-summary" aria-labelledby="daily-summary-heading">
+        <div class="summary-title">
+          <div>
+            <p class="eyebrow">RESUMEN DEL DÍA</p>
+            <h2 id="daily-summary-heading">{{ selectedDate() }}</h2>
+          </div>
+          <span>{{ meals().length }} {{ meals().length === 1 ? 'comida' : 'comidas' }}</span>
+        </div>
+        <div class="totals-grid">
+          <article><span>Calorías</span><strong>{{ formatNutrient(dayTotals().calories) }} <small>kcal</small></strong></article>
+          <article><span>Proteína</span><strong>{{ formatNutrient(dayTotals().protein_g) }} <small>g</small></strong></article>
+          <article><span>Carbohidratos</span><strong>{{ formatNutrient(dayTotals().carbohydrates_g) }} <small>g</small></strong></article>
+          <article><span>Grasas</span><strong>{{ formatNutrient(dayTotals().fat_g) }} <small>g</small></strong></article>
+        </div>
+      </section>
+
+      <div class="nutrition-columns">
+        <section class="panel meal-panel" aria-labelledby="meal-heading">
+          <div class="panel-heading">
+            <div><p class="eyebrow">NUEVO REGISTRO</p><h2 id="meal-heading">Añadir comida</h2></div>
+          </div>
+
+          <form class="meal-form" (ngSubmit)="addDraftItem()">
+            <label>
+              Nombre de la comida
+              <input name="mealName" [ngModel]="mealName()" (ngModelChange)="mealName.set($event)" maxlength="120" />
+            </label>
+            <div class="food-picker-row">
+              <label>
+                Alimento
+                <select
+                  name="selectedFood"
+                  [ngModel]="selectedFoodId()"
+                  (ngModelChange)="selectedFoodId.set($event)"
+                  required
+                >
+                  <option value="" disabled>Selecciona un alimento</option>
+                  @for (food of foods(); track food.id) {
+                    <option [value]="food.id">{{ food.name }}</option>
+                  }
+                </select>
+              </label>
+              <label class="quantity-field">
+                Cantidad ({{ units.foodWeightLabel(unitSystem()) }})
+                <input
+                  name="quantity"
+                  type="number"
+                  min="0.01"
+                  step="0.1"
+                  [ngModel]="quantity()"
+                  (ngModelChange)="quantity.set($event === '' ? null : +$event)"
+                  required
+                />
+              </label>
+            </div>
+            <button class="button secondary" type="submit" [disabled]="!foods().length">Añadir alimento</button>
+          </form>
+
+          @if (draftItems().length) {
+            <div class="draft-list">
+              <h3>Alimentos de esta comida</h3>
+              @for (item of draftItems(); track $index; let index = $index) {
+                <div class="draft-item">
+                  <span><strong>{{ item.food.name }}</strong><small>{{ displayQuantity(item.quantity_g) }}</small></span>
+                  <button type="button" class="text-button" (click)="removeDraftItem(index)" aria-label="Quitar alimento">Quitar</button>
+                </div>
+              }
+              <div class="draft-totals">
+                <span>{{ formatNutrient(draftTotals().calories) }} kcal</span>
+                <span>P {{ formatNutrient(draftTotals().protein_g) }} g</span>
+                <span>C {{ formatNutrient(draftTotals().carbohydrates_g) }} g</span>
+                <span>G {{ formatNutrient(draftTotals().fat_g) }} g</span>
+              </div>
+              <button class="button primary full-width" type="button" [disabled]="savingMeal()" (click)="saveMeal()">
+                {{ savingMeal() ? 'Guardando…' : 'Guardar comida' }}
+              </button>
+            </div>
+          }
+        </section>
+
+        <section class="panel food-panel" aria-labelledby="food-heading">
+          <div class="panel-heading">
+            <div><p class="eyebrow">CATÁLOGO PERSONAL</p><h2 id="food-heading">Crear alimento manual</h2></div>
+          </div>
+          <p class="helper">Indica valores por cada 100 g. Solo tú puedes ver estos alimentos.</p>
+          <form class="food-form" (ngSubmit)="createFood()">
+            <label class="wide-field">
+              Nombre
+              <input name="foodName" [ngModel]="foodName()" (ngModelChange)="foodName.set($event)" maxlength="120" required />
+            </label>
+            <label>
+              Calorías (kcal)
+              <input name="calories" type="number" min="0" max="900" step="0.01" [ngModel]="caloriesPer100g()" (ngModelChange)="caloriesPer100g.set($event === '' ? null : +$event)" required />
+            </label>
+            <label>
+              Proteína (g)
+              <input name="protein" type="number" min="0" max="100" step="0.01" [ngModel]="proteinPer100g()" (ngModelChange)="proteinPer100g.set($event === '' ? null : +$event)" required />
+            </label>
+            <label>
+              Carbohidratos (g)
+              <input name="carbohydrates" type="number" min="0" max="100" step="0.01" [ngModel]="carbohydratesPer100g()" (ngModelChange)="carbohydratesPer100g.set($event === '' ? null : +$event)" required />
+            </label>
+            <label>
+              Grasas (g)
+              <input name="fat" type="number" min="0" max="100" step="0.01" [ngModel]="fatPer100g()" (ngModelChange)="fatPer100g.set($event === '' ? null : +$event)" required />
+            </label>
+            <button class="button secondary wide-field" type="submit" [disabled]="savingFood()">
+              {{ savingFood() ? 'Guardando…' : 'Guardar alimento' }}
+            </button>
+          </form>
+          <div class="food-count">{{ foods().length }} {{ foods().length === 1 ? 'alimento guardado' : 'alimentos guardados' }}</div>
+        </section>
+      </div>
+
+      <section class="logged-meals" aria-labelledby="logged-meals-heading">
+        <div class="section-heading">
+          <div><p class="eyebrow">HISTORIAL DEL DÍA</p><h2 id="logged-meals-heading">Comidas registradas</h2></div>
+          @if (loadingMeals()) { <span role="status">Actualizando…</span> }
+        </div>
+        @for (meal of meals(); track meal.id) {
+          <article class="logged-meal">
+            <div class="logged-meal-heading">
+              <div><h3>{{ meal.name }}</h3><time>{{ meal.consumed_at | date:'shortTime' }}</time></div>
+              <button type="button" class="text-button" (click)="deleteMeal(meal)">Eliminar</button>
+            </div>
+            <ul>
+              @for (item of meal.items; track item.id) {
+                <li><span>{{ item.food.name }}</span><span>{{ displayQuantity(item.quantity_g) }}</span></li>
+              }
+            </ul>
+            <div class="meal-totals">
+              <strong>{{ formatNutrient(meal.calories) }} kcal</strong>
+              <span>Proteína {{ formatNutrient(meal.protein_g) }} g</span>
+              <span>Carbohidratos {{ formatNutrient(meal.carbohydrates_g) }} g</span>
+              <span>Grasas {{ formatNutrient(meal.fat_g) }} g</span>
+            </div>
+          </article>
+        } @empty {
+          @if (!loadingMeals()) {
+            <p class="empty-state">Todavía no registraste comidas para este día.</p>
+          }
+        }
+      </section>
+    }
+  </section>
+</main>

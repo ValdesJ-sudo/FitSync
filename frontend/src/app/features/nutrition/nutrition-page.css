@@ -1,0 +1,446 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  color: #17231e;
+  background: #f5f7f4;
+  font-family: inherit;
+}
+
+.nutrition-page {
+  min-height: 100vh;
+}
+
+.nutrition-header {
+  height: 72px;
+  padding: 0 clamp(20px, 5vw, 72px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border-bottom: 1px solid #e6ebe7;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font-size: 20px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: #fff;
+  background: #267558;
+  border-radius: 11px;
+}
+
+.brand-dot {
+  color: #267558;
+}
+
+.nutrition-header nav {
+  display: flex;
+  gap: 24px;
+}
+
+.nutrition-header nav a,
+.back-link {
+  color: #51645a;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.nutrition-content {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 30px 0 64px;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 24px;
+}
+
+.page-heading,
+.summary-title,
+.panel-heading,
+.section-heading,
+.logged-meal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.page-heading {
+  margin-bottom: 26px;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: #658073;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 8px;
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -0.04em;
+}
+
+h2 {
+  margin-bottom: 0;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  margin-bottom: 0;
+  font-size: 16px;
+}
+
+.subtitle,
+.helper {
+  margin-bottom: 0;
+  color: #64746b;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.date-field,
+.nutrition-page label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #52635a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+input,
+select {
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  color: #1d2b24;
+  background: #fff;
+  border: 1px solid #dce5df;
+  border-radius: 9px;
+  font: inherit;
+}
+
+input:focus,
+select:focus {
+  outline: 2px solid #88b8a0;
+  outline-offset: 1px;
+}
+
+.message {
+  padding: 13px 15px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.message.error {
+  color: #8d3029;
+  background: #fff0ed;
+}
+
+.message.success {
+  color: #28664d;
+  background: #eaf5ee;
+}
+
+.loading,
+.empty-state {
+  padding: 22px;
+  color: #718078;
+  text-align: center;
+}
+
+.daily-summary,
+.panel,
+.logged-meal {
+  background: #fff;
+  border: 1px solid #e5ebe7;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgb(26 56 41 / 4%);
+}
+
+.daily-summary {
+  padding: 22px;
+  margin-bottom: 22px;
+}
+
+.summary-title {
+  margin-bottom: 20px;
+}
+
+.summary-title > span,
+.section-heading > span {
+  color: #718078;
+  font-size: 13px;
+}
+
+.totals-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.totals-grid article {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  background: #f5f8f5;
+  border-radius: 11px;
+}
+
+.totals-grid article > span {
+  color: #6a796f;
+  font-size: 12px;
+}
+
+.totals-grid strong {
+  font-size: 20px;
+}
+
+.totals-grid small {
+  color: #77847c;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nutrition-columns {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  align-items: start;
+  gap: 18px;
+}
+
+.panel {
+  padding: 21px;
+}
+
+.panel-heading {
+  margin-bottom: 16px;
+}
+
+.meal-form,
+.food-form {
+  display: grid;
+  gap: 13px;
+}
+
+.food-picker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 12px;
+}
+
+.food-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wide-field {
+  grid-column: 1 / -1;
+}
+
+.button {
+  min-height: 42px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.button.primary {
+  color: #fff;
+  background: #267558;
+}
+
+.button.secondary {
+  color: #285d46;
+  background: #eaf4ed;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.helper {
+  margin: -4px 0 14px;
+  font-size: 12px;
+}
+
+.food-count {
+  margin-top: 14px;
+  color: #76847b;
+  font-size: 12px;
+}
+
+.draft-list {
+  padding-top: 18px;
+  margin-top: 18px;
+  border-top: 1px solid #edf0ed;
+}
+
+.draft-list h3 {
+  margin-bottom: 8px;
+}
+
+.draft-item,
+.logged-meal li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f2f0;
+}
+
+.draft-item > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.draft-item small,
+.logged-meal time {
+  color: #78867e;
+  font-size: 12px;
+}
+
+.text-button {
+  padding: 5px 0;
+  color: #8a4c40;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.draft-totals,
+.meal-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 13px 0;
+  color: #5e6f65;
+  font-size: 12px;
+}
+
+.logged-meals {
+  margin-top: 34px;
+}
+
+.section-heading {
+  margin-bottom: 13px;
+}
+
+.logged-meal {
+  padding: 18px 20px;
+  margin-bottom: 12px;
+}
+
+.logged-meal-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.logged-meal ul {
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.logged-meal li {
+  color: #56665d;
+  font-size: 13px;
+}
+
+.meal-totals {
+  padding-bottom: 0;
+}
+
+.meal-totals strong {
+  color: #25382d;
+}
+
+@media (max-width: 760px) {
+  .nutrition-header {
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 20px;
+  }
+
+  .nutrition-header nav {
+    gap: 14px;
+    overflow-x: auto;
+    width: 100%;
+  }
+
+  .nutrition-header nav a {
+    white-space: nowrap;
+    font-size: 12px;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .nutrition-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .nutrition-content {
+    width: min(100% - 28px, 1120px);
+    padding-top: 22px;
+  }
+
+  .daily-summary,
+  .panel {
+    padding: 16px;
+  }
+
+  .totals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .food-picker-row {
+    grid-template-columns: 1fr;
+  }
+}

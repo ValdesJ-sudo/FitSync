@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -77,6 +77,80 @@ class WeightEntryResponse(BaseModel):
     weight_kg: Decimal
 
 
+class FoodCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    calories_per_100g: Decimal = Field(ge=0, le=900, decimal_places=2)
+    protein_g_per_100g: Decimal = Field(ge=0, le=100, decimal_places=2)
+    carbohydrates_g_per_100g: Decimal = Field(ge=0, le=100, decimal_places=2)
+    fat_g_per_100g: Decimal = Field(ge=0, le=100, decimal_places=2)
+
+    @field_validator("name")
+    @classmethod
+    def trim_food_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("El nombre del alimento no puede estar vacío.")
+        return cleaned
+
+
+class FoodResponse(BaseModel):
+    id: UUID
+    name: str
+    calories_per_100g: float
+    protein_g_per_100g: float
+    carbohydrates_g_per_100g: float
+    fat_g_per_100g: float
+
+
+class MealItemCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    food_id: UUID
+    quantity_g: Decimal = Field(gt=0, le=5000, decimal_places=2)
+
+
+class MealCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    consumed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    items: list[MealItemCreateRequest] = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def trim_meal_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("El nombre de la comida no puede estar vacío.")
+        return cleaned
+
+    @field_validator("consumed_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.utcoffset() is None:
+            raise ValueError("La fecha de la comida debe incluir zona horaria.")
+        return value.astimezone(timezone.utc)
+
+
+class MealItemResponse(BaseModel):
+    id: UUID
+    food: FoodResponse
+    quantity_g: float
+
+
+class MealResponse(BaseModel):
+    id: UUID
+    name: str
+    consumed_at: str
+    items: list[MealItemResponse] = Field(default_factory=list)
+    calories: float
+    protein_g: float
+    carbohydrates_g: float
+    fat_g: float
+
+
 class ExerciseCatalogResponse(BaseModel):
     id: UUID
     name: str
@@ -146,13 +220,14 @@ class WorkoutSetRequest(BaseModel):
 
     id: UUID | None = None
     reps: int | None = Field(default=None, gt=0, le=1000)
-    weight_kg: Decimal | None = Field(default=None, gt=0, le=1000)
+    weight_kg: Decimal | None = Field(default=None, ge=0, le=1000)
 
 
 class WorkoutExerciseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: UUID | None = None
+    exercise_id: UUID | None = None
     name: str = Field(min_length=1, max_length=120)
     sets: list[WorkoutSetRequest] = Field(default_factory=list)
 
@@ -165,6 +240,7 @@ class WorkoutSessionCreateRequest(BaseModel):
     started_at: str
     ended_at: str | None = None
     notes: str = ""
+    routine_id: UUID | None = None
     exercises: list[WorkoutExerciseRequest] = Field(default_factory=list)
 
     @field_validator("name")
@@ -184,6 +260,7 @@ class WorkoutSetResponse(BaseModel):
 
 class WorkoutExerciseResponse(BaseModel):
     id: UUID
+    exercise_id: UUID | None = None
     name: str
     sets: list[WorkoutSetResponse] = Field(default_factory=list)
 
@@ -194,4 +271,5 @@ class WorkoutSessionResponse(BaseModel):
     started_at: str
     ended_at: str | None = None
     notes: str
+    routine_id: UUID | None = None
     exercises: list[WorkoutExerciseResponse] = Field(default_factory=list)

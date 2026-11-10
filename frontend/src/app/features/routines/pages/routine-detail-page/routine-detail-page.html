@@ -22,6 +22,16 @@
           <p class="updated">Actualizada {{ current.updated_at | date:'mediumDate' }}</p>
         </div>
         <div class="actions">
+          @if (!current.is_archived) {
+            <button
+              class="secondary-button"
+              type="button"
+              [disabled]="starting() || !!workouts.activeWorkout()"
+              (click)="startWorkout()"
+            >
+              {{ workouts.activeWorkout() ? 'Entrenamiento activo' : starting() ? 'Iniciando…' : 'Iniciar entrenamiento' }}
+            </button>
+          }
           <a class="secondary-button" [routerLink]="['/routines', current.id, 'edit']">Editar</a>
           <button class="delete-button" type="button" [disabled]="deleting()" (click)="deleteRoutine()">
             {{ deleting() ? 'Eliminando…' : 'Eliminar' }}
@@ -31,6 +41,9 @@
 
       @if (error()) {
         <div class="alert" role="alert">{{ error() }}</div>
+      }
+      @if (notice()) {
+        <div class="alert" role="status">{{ notice() }}</div>
       }
 
       <section class="exercise-list" aria-labelledby="exercise-heading">

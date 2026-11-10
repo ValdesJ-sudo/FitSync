@@ -1,13 +1,13 @@
 # FitSync
 
-FitSync es una aplicación web para registrar entrenamientos y seguir el progreso personal. El MVP se construye por etapas: cuenta, perfil y objetivo de peso primero; entrenamientos sincronizados y nutrición después. El alcance completo está en [docs/alcance-mvp.md](docs/alcance-mvp.md).
+FitSync es una aplicación web para registrar entrenamientos, seguir el progreso personal y llevar un registro básico de nutrición. El MVP incluye cuenta, perfil, objetivo de peso, rutinas y entrenamientos sincronizados; nutrición permite crear alimentos personales y registrar comidas con sus macros. La integración con un catálogo externo queda para una etapa posterior. El alcance completo está en [docs/alcance-mvp.md](docs/alcance-mvp.md).
 
 ## Estado actual
 
 - La portada y la experiencia de entrenamientos usan Angular standalone. `/app` conserva `localStorage` como respaldo, carga el historial de la cuenta y sincroniza sesiones activas y finalizadas cuando hay una sesión autenticada.
 - La primera etapa de cuenta está implementada: registro e inicio de sesión, perfil, unidades métricas/imperiales, objetivo y registros de peso, y gimnasio opcional como dato privado del perfil.
 - El navegador llama a FastAPI mediante `/api/v1` y usa cookies de sesión `HttpOnly`; FastAPI valida la sesión con Supabase Auth y reenvía el token del usuario a PostgREST para que se apliquen las políticas RLS.
-- El historial distingue sesiones de la cuenta y del dispositivo, informa del estado de sincronización y permite resolver conflictos conservando explícitamente la versión de la cuenta o la local. La persistencia local sigue como respaldo para usuarios sin sesión o con conexión temporal. Las rutinas se pueden crear, editar, archivar y eliminar en la cuenta; nutrición queda para una etapa posterior.
+- El historial distingue sesiones de la cuenta y del dispositivo, informa del estado de sincronización y permite resolver conflictos conservando explícitamente la versión de la cuenta o la local. La persistencia local sigue como respaldo para usuarios sin sesión o con conexión temporal. Las rutinas se pueden crear, editar, archivar y eliminar en la cuenta, y sirven para iniciar sesiones precargadas. Nutrición permite guardar alimentos manuales con valores por 100 g, registrar comidas y consultar calorías, proteína, carbohidratos y grasas.
 
 Consulta el [checklist de pendientes del MVP](docs/checklist-pendientes.md) para ver las tareas de configuración, validación e implementación que faltan.
 
@@ -32,7 +32,7 @@ Consulta el [checklist de pendientes del MVP](docs/checklist-pendientes.md) para
    ```
 
    Para ejecutar FastAPI directamente en Windows, usa `http://127.0.0.1:54321` como URL local. Para Compose, usa `http://host.docker.internal:54321`, que apunta desde el contenedor al Supabase local. Copia la clave anon que muestre Supabase al `.env`. En un proyecto remoto nuevo, vincula el proyecto con `supabase link` y aplica las migraciones con `supabase db push`. Si el proyecto ya contiene el esquema inicial, reconcilia primero su historial de migraciones; no vuelvas a ejecutar a ciegas la migración inicial.
-5. En Supabase Auth, habilita registro con correo. La configuración local incluida desactiva la confirmación de correo para desarrollo; en un proyecto hospedado configura el sitio/URL de redirección y la confirmación según el flujo que quieras ofrecer.
+5. En Supabase Auth, habilita el registro y la confirmación por correo. La configuración local incluida también activa la confirmación: Supabase envía el mensaje al registrar y puedes revisarlo en Inbucket, en `http://localhost:54324`. En un proyecto hospedado configura el sitio/URL de redirección y un proveedor de correo adecuado.
 
 La migración `20261101000000_profile_weight_phase1.sql` añade el objetivo, el nombre opcional del gimnasio y los registros de peso con acceso propio por RLS. El gimnasio no recibe acceso a estos datos.
 

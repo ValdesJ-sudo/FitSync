@@ -6,9 +6,11 @@ flowchart TD
     ROUTE -->|/login y /register| AUTHUI[Formularios de cuenta]
     ROUTE -->|/profile| PROFILE[Perfil y registros de peso]
     ROUTE -->|/app y /routines| WORKOUT[Entrenamientos y rutinas]
+    ROUTE -->|/nutrition| NUTRITION[Alimentos y comidas]
 
     AUTHUI -->|/api/v1/auth/*| API[FastAPI]
     PROFILE -->|/api/v1/account/* + HttpOnly cookie| API
+    NUTRITION -->|/api/v1/account/foods y /meals| API
     API -->|Anon key de servidor + token de usuario| AUTH[Supabase Auth]
     API -->|JWT del usuario; PostgREST| DB[(Supabase PostgreSQL)]
     DB --> RLS[Políticas RLS: dueño del registro]
@@ -27,4 +29,4 @@ flowchart TD
 - `supabase/`: PostgreSQL, Auth, migraciones y RLS. La clave anon/publishable se mantiene en el entorno del servidor. No se usa `service_role` para datos del usuario; el JWT mantiene RLS activo.
 - `compose.yaml`: orquesta frontend y API. Supabase/PostgreSQL se configura como servicio independiente; no se incluye una base PostgreSQL aislada del Auth de Supabase.
 
-`/app` conserva `localStorage` para sesiones, carga el historial de la cuenta y sincroniza sesiones activas y finalizadas mediante la API autenticada. El historial distingue datos de cuenta y del dispositivo; los conflictos se resuelven con una elección explícita. `/routines` mantiene las rutinas en Supabase por cuenta y utiliza el catálogo de ejercicios visible para el usuario. Nutrición y aplicaciones móviles siguen siendo etapas posteriores. El contrato funcional está en [docs/alcance-mvp.md](alcance-mvp.md), y las tablas en [docs/modelo-datos.md](modelo-datos.md).
+`/app` conserva `localStorage` como respaldo, carga el historial de la cuenta y sincroniza sesiones activas y finalizadas mediante la API autenticada. Las sesiones iniciadas desde `/routines` conservan la referencia de rutina y los ejercicios del catálogo. El historial distingue datos de cuenta y del dispositivo; los conflictos se resuelven con una elección explícita. `/nutrition` crea alimentos personales y registra comidas en Supabase; las cantidades de comida se guardan en gramos. La integración con un catálogo externo y las aplicaciones móviles siguen siendo etapas posteriores. El contrato funcional está en [docs/alcance-mvp.md](alcance-mvp.md), y las tablas en [docs/modelo-datos.md](modelo-datos.md).

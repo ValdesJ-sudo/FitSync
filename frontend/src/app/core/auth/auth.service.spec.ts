@@ -40,6 +40,24 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBe(true);
   });
 
+  it('does not create a browser session when signup requires email confirmation', async () => {
+    const signUp = service.signUp(
+      'user@example.com',
+      'correct-horse',
+      'Ada',
+    );
+    const request = http.expectOne('/api/v1/auth/signup');
+
+    expect(request.request.method).toBe('POST');
+    request.flush({
+      authenticated: false,
+      user: { id: 'user-id', email: 'user@example.com' },
+    });
+
+    expect(await signUp).toBe(false);
+    expect(service.session()).toBeNull();
+  });
+
   it('restores the session from the HttpOnly cookie', async () => {
     const restoring = service.ensureSession();
     const request = http.expectOne('/api/v1/auth/session');

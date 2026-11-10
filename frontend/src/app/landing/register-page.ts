@@ -36,7 +36,7 @@ export class RegisterPage {
         await this.router.navigate(['/profile']);
       } else {
         this.notice.set(
-          'Tu cuenta se creó. Revisa tu correo para confirmar la dirección y después inicia sesión.',
+          'Tu cuenta se creó. Supabase te envió un correo de verificación; confirma tu dirección desde ese mensaje antes de iniciar sesión.',
         );
       }
     } catch (error) {

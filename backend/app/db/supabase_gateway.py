@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 from urllib.parse import quote
 
@@ -25,6 +26,12 @@ class SupabaseGateway:
         "id,name,description,is_archived,created_at,updated_at,"
         "routine_exercises(id,exercise_id,position,target_sets,target_reps,"
         "target_weight_kg,rest_seconds,notes,exercise:exercises(id,name))"
+    )
+    _meal_select = (
+        "id,name,consumed_at,"
+        "meal_items(id,quantity_g,food:user_foods("
+        "id,name,calories_per_100g,protein_g_per_100g,"
+        "carbohydrates_g_per_100g,fat_g_per_100g))"
     )
 
     def __init__(
@@ -159,6 +166,143 @@ class SupabaseGateway:
         )
         return rows[0] if rows else None
 
+    async def list_foods(self, access_token: str) -> list[dict[str, Any]]:
+        return await self._request_json(
+            "GET",
+            "rest/v1/user_foods",
+            access_token=access_token,
+            params={
+                "select": (
+                    "id,name,calories_per_100g,protein_g_per_100g,"
+                    "carbohydrates_g_per_100g,fat_g_per_100g"
+                ),
+                "order": "name.asc",
+            },
+        )
+
+    async def create_food(
+        self,
+        access_token: str,
+        user_id: str,
+        food: Mapping[str, Any],
+    ) -> dict[str, Any] | None:
+        rows = await self._request_json(
+            "POST",
+            "rest/v1/user_foods",
+            access_token=access_token,
+            headers={"Prefer": "return=representation"},
+            json={"user_id": user_id, **food},
+        )
+        return rows[0] if rows else None
+
+    async def list_meals(
+        self,
+        access_token: str,
+        user_id: str,
+        from_at: str,
+        to_at: str,
+    ) -> list[dict[str, Any]]:
+        rows = await self._request_json(
+            "GET",
+            "rest/v1/meals",
+            access_token=access_token,
+            params={
+                "select": self._meal_select,
+                "user_id": f"eq.{user_id}",
+                "consumed_at": f"gte.{from_at}",
+                "and": f"(consumed_at.lt.{to_at})",
+                "order": "consumed_at.desc",
+            },
+        )
+        return [self._meal_response(row) for row in rows]
+
+    async def save_meal(
+        self,
+        access_token: str,
+        user_id: str,
+        meal: Mapping[str, Any],
+    ) -> dict[str, Any] | None:
+        result = await self._request_json(
+            "POST",
+            "rest/v1/rpc/save_meal",
+            access_token=access_token,
+            json={
+                "p_name": meal["name"],
+                "p_consumed_at": meal["consumed_at"],
+                "p_items": meal["items"],
+            },
+        )
+        if not result:
+            return None
+        rows = await self._request_json(
+            "GET",
+            "rest/v1/meals",
+            access_token=access_token,
+            params={
+                "select": self._meal_select,
+                "id": f"eq.{result}",
+                "user_id": f"eq.{user_id}",
+                "limit": "1",
+            },
+        )
+        return self._meal_response(rows[0]) if rows else None
+
+    async def delete_meal(
+        self,
+        access_token: str,
+        user_id: str,
+        meal_id: str,
+    ) -> bool:
+        rows = await self._request_json(
+            "DELETE",
+            "rest/v1/meals",
+            access_token=access_token,
+            params={"id": f"eq.{meal_id}", "user_id": f"eq.{user_id}"},
+            headers={"Prefer": "return=representation"},
+        )
+        return bool(rows)
+
+    @staticmethod
+    def _meal_response(row: Mapping[str, Any]) -> dict[str, Any]:
+        items: list[dict[str, Any]] = []
+        totals = {
+            "calories": Decimal(0),
+            "protein_g": Decimal(0),
+            "carbohydrates_g": Decimal(0),
+            "fat_g": Decimal(0),
+        }
+        nutrient_fields = {
+            "calories": "calories_per_100g",
+            "protein_g": "protein_g_per_100g",
+            "carbohydrates_g": "carbohydrates_g_per_100g",
+            "fat_g": "fat_g_per_100g",
+        }
+        for item in row.get("meal_items") or []:
+            food = item.get("food")
+            if not food:
+                continue
+            quantity_g = Decimal(str(item["quantity_g"]))
+            ratio = quantity_g / Decimal(100)
+            for total_name, food_field in nutrient_fields.items():
+                totals[total_name] += Decimal(str(food[food_field])) * ratio
+            items.append(
+                {
+                    "id": item["id"],
+                    "food": food,
+                    "quantity_g": item["quantity_g"],
+                }
+            )
+        return {
+            "id": row["id"],
+            "name": row["name"],
+            "consumed_at": row["consumed_at"],
+            "items": items,
+            **{
+                key: value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                for key, value in totals.items()
+            },
+        }
+
     async def list_exercises(
         self,
         access_token: str,
@@ -279,7 +423,7 @@ class SupabaseGateway:
             "rest/v1/workout_sessions",
             access_token=access_token,
             params={
-                "select": "id,name,started_at,ended_at,notes",
+                "select": "id,name,started_at,ended_at,notes,routine_id",
                 "user_id": f"eq.{user_id}",
                 "order": "started_at.desc",
             },
@@ -307,6 +451,7 @@ class SupabaseGateway:
                     "started_at": session["started_at"],
                     "ended_at": session.get("ended_at"),
                     "notes": session.get("notes", ""),
+                    "routine_id": session.get("routine_id"),
                     "exercises": [],
                 }
                 for session in sessions
@@ -331,7 +476,12 @@ class SupabaseGateway:
             exercise_name = exercise_names.get(exercise_id, "Ejercicio")
             exercise = next((item for item in grouped[session_id] if item["name"] == exercise_name), None)
             if exercise is None:
-                exercise = {"id": exercise_id, "name": exercise_name, "sets": []}
+                exercise = {
+                    "id": exercise_id,
+                    "exercise_id": exercise_id,
+                    "name": exercise_name,
+                    "sets": [],
+                }
                 grouped[session_id].append(exercise)
             exercise["sets"].append(
                 {
@@ -348,6 +498,7 @@ class SupabaseGateway:
                 "started_at": session["started_at"],
                 "ended_at": session.get("ended_at"),
                 "notes": session.get("notes", ""),
+                "routine_id": session.get("routine_id"),
                 "exercises": grouped.get(str(session["id"]), []),
             }
             for session in sessions
@@ -378,6 +529,7 @@ class SupabaseGateway:
             "started_at": session["started_at"],
             "ended_at": session.get("ended_at"),
             "notes": session.get("notes", ""),
+            "routine_id": session.get("routine_id"),
         }
         if session_id:
             payload["id"] = session_id
@@ -417,36 +569,40 @@ class SupabaseGateway:
             if not exercise_name:
                 continue
 
-            existing_exercises = await self._request_json(
-                "GET",
-                "rest/v1/exercises",
-                access_token=access_token,
-                params={
-                    "select": "id",
-                    "owner_user_id": f"eq.{user_id}",
-                    "name": f"eq.{exercise_name}",
-                    "limit": "1",
-                },
-            )
-            if existing_exercises:
-                exercise_id = str(existing_exercises[0]["id"])
+            requested_exercise_id = exercise.get("exercise_id")
+            if requested_exercise_id:
+                exercise_id = str(requested_exercise_id)
             else:
-                created_exercise = await self._request_json(
-                    "POST",
+                existing_exercises = await self._request_json(
+                    "GET",
                     "rest/v1/exercises",
                     access_token=access_token,
-                    headers={"Prefer": "return=representation"},
-                    json={
-                        "owner_type": "user",
-                        "owner_user_id": user_id,
-                        "name": exercise_name,
-                        "muscle_group": "full_body",
-                        "equipment": "other",
+                    params={
+                        "select": "id",
+                        "owner_user_id": f"eq.{user_id}",
+                        "name": f"eq.{exercise_name}",
+                        "limit": "1",
                     },
                 )
-                if not created_exercise:
-                    continue
-                exercise_id = str(created_exercise[0]["id"])
+                if existing_exercises:
+                    exercise_id = str(existing_exercises[0]["id"])
+                else:
+                    created_exercise = await self._request_json(
+                        "POST",
+                        "rest/v1/exercises",
+                        access_token=access_token,
+                        headers={"Prefer": "return=representation"},
+                        json={
+                            "owner_type": "user",
+                            "owner_user_id": user_id,
+                            "name": exercise_name,
+                            "muscle_group": "full_body",
+                            "equipment": "other",
+                        },
+                    )
+                    if not created_exercise:
+                        continue
+                    exercise_id = str(created_exercise[0]["id"])
             if not exercise_id:
                 continue
 
@@ -522,10 +678,10 @@ class SupabaseGateway:
         json: Mapping[str, Any] | None = None,
     ) -> httpx.Response:
         request_headers = {"apikey": self._api_key}
-        if access_token is not None:
-            request_headers["Authorization"] = f"Bearer {access_token}"
         if headers is not None:
             request_headers.update(headers)
+        if access_token is not None:
+            request_headers["Authorization"] = "Bearer " + access_token
 
         try:
             response = await self._client.request(

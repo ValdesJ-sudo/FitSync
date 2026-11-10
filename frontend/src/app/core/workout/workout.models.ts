@@ -6,6 +6,7 @@ export interface WorkoutSet {
 
 export interface WorkoutExercise {
   id: string;
+  exerciseId?: string;
   name: string;
   sets: WorkoutSet[];
 }
@@ -22,6 +23,7 @@ export interface WorkoutSession {
   name: string;
   startedAt: string;
   endedAt: string | null;
+  routineId?: string | null;
   notes: string;
   exercises: WorkoutExercise[];
   syncStatus?: WorkoutSyncStatus;
