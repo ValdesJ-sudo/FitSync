@@ -4,6 +4,8 @@ services:
       context: ./backend
     env_file:
       - .env
+    environment:
+      SUPABASE_URL: ${SUPABASE_COMPOSE_URL:-${SUPABASE_URL}}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

@@ -20,7 +20,7 @@ Consulta el [checklist de pendientes del MVP](docs/checklist-pendientes.md) para
 
 ## Configuración de Supabase
 
-1. Copia `.env.example` a `.env` desde la raíz y completa `SUPABASE_URL` y `SUPABASE_ANON_KEY` con los datos de tu proyecto. El archivo `.env` está ignorado por Git.
+1. Copia `.env.example` a `.env` desde la raíz. Para Supabase local, inicia el stack y copia solo `ANON_KEY` de `npx supabase status -o env`; nunca uses `SERVICE_ROLE_KEY`. El archivo `.env` está ignorado por Git.
 2. Usa la clave anon/publishable del proyecto. No configures `service_role` en la aplicación: no es necesaria para este flujo.
 3. En desarrollo local conserva `COOKIE_SECURE=false` y `APP_ALLOWED_ORIGINS` con el origen exacto del frontend. En producción configura `COOKIE_SECURE=true` y reemplaza la lista de orígenes permitidos por el origen HTTPS de tu web.
 4. Aplica las migraciones de `supabase/migrations/`. En un proyecto local con Supabase CLI y Docker:
@@ -31,7 +31,7 @@ Consulta el [checklist de pendientes del MVP](docs/checklist-pendientes.md) para
    supabase status
    ```
 
-   Para ejecutar FastAPI directamente en Windows, usa `http://127.0.0.1:54321` como URL local. Para Compose, usa `http://host.docker.internal:54321`, que apunta desde el contenedor al Supabase local. Copia la clave anon que muestre Supabase al `.env`. En un proyecto remoto nuevo, vincula el proyecto con `supabase link` y aplica las migraciones con `supabase db push`. Si el proyecto ya contiene el esquema inicial, reconcilia primero su historial de migraciones; no vuelvas a ejecutar a ciegas la migración inicial.
+   Para ejecutar FastAPI directamente en el equipo, conserva `SUPABASE_URL=http://127.0.0.1:54321`. Para Docker Compose, configura además `SUPABASE_COMPOSE_URL=http://host.docker.internal:54321`; Compose usa esa dirección para que el contenedor alcance el Supabase local del equipo. Si usas Supabase Cloud, deja `SUPABASE_COMPOSE_URL` vacío o igual a la URL del proyecto. En un proyecto remoto nuevo, vincula el proyecto con `supabase link` y aplica las migraciones con `supabase db push`. Si el proyecto ya contiene el esquema inicial, reconcilia primero su historial de migraciones; no vuelvas a ejecutar a ciegas la migración inicial.
 5. En Supabase Auth, habilita el registro y la confirmación por correo. La configuración local incluida también activa la confirmación: Supabase envía el mensaje al registrar y puedes revisarlo en Inbucket, en `http://localhost:54324`. En un proyecto hospedado configura el sitio/URL de redirección y un proveedor de correo adecuado.
 
 La migración `20261101000000_profile_weight_phase1.sql` añade el objetivo, el nombre opcional del gimnasio y los registros de peso con acceso propio por RLS. El gimnasio no recibe acceso a estos datos.
